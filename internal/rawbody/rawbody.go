@@ -1,4 +1,4 @@
-// Package rawbody lets thronectl print the response bodies behind the typed API as Throne
+// Package rawbody lets rebctl print the response bodies behind the typed API as RebConnect
 // sent them.
 package rawbody
 

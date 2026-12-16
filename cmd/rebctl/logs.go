@@ -14,13 +14,13 @@ import (
 	"syscall"
 	"time"
 
-	throne "github.com/throneproj/Throne-api"
+	rebconnect "github.com/ppouria/rebconnect-api"
 )
 
 const (
-	// followWait is how long Throne may hold a request of logs -f.
+	// followWait is how long RebConnect may hold a request of logs -f.
 	followWait = 25 * time.Second
-	// maxLogLines is the most lines Throne returns at a time.
+	// maxLogLines is the most lines RebConnect returns at a time.
 	maxLogLines = 1000
 )
 
@@ -35,7 +35,7 @@ var untilInterrupted = func(ctx context.Context) (context.Context, context.Cance
 
 func cmdLogs(c *cli, fs *flag.FlagSet, args []string) error {
 	n := fs.Int("n", 200, "show the last `N` lines, 1 to 1000")
-	follow := fs.Bool("f", false, "then print new lines as Throne logs them, until interrupted")
+	follow := fs.Bool("f", false, "then print new lines as RebConnect logs them, until interrupted")
 	if _, err := c.parse(fs, args, 0, 0); err != nil {
 		return err
 	}
@@ -49,7 +49,7 @@ func cmdLogs(c *cli, fs *flag.FlagSet, args []string) error {
 	if *follow {
 		return c.followLogs(cl, *n)
 	}
-	logs, err := cl.Logs(ctx, throne.LogQuery{Limit: *n})
+	logs, err := cl.Logs(ctx, rebconnect.LogQuery{Limit: *n})
 	if err != nil {
 		return err
 	}
@@ -57,17 +57,17 @@ func cmdLogs(c *cli, fs *flag.FlagSet, args []string) error {
 }
 
 // followLogs prints the last n lines, then the lines that follow, until interrupted.
-// Once the first lines are out, it carries on across a lost connection and a restarting Throne.
-func (c *cli) followLogs(cl *throne.Client, n int) error {
+// Once the first lines are out, it carries on across a lost connection and a restarting RebConnect.
+func (c *cli) followLogs(cl *rebconnect.Client, n int) error {
 	ctx, stop := untilInterrupted(context.Background())
 	defer stop()
-	var s *throne.Session
+	var s *rebconnect.Session
 	defer func() {
 		if s != nil {
 			s.Close()
 		}
 	}()
-	q := throne.LogQuery{Limit: n}
+	q := rebconnect.LogQuery{Limit: n}
 	started, failing := false, false
 	for {
 		logs, err := c.logsPage(ctx, cl, &s, q)
@@ -78,7 +78,7 @@ func (c *cli) followLogs(cl *throne.Client, n int) error {
 			return err
 		case err != nil:
 			if !failing {
-				fmt.Fprintf(c.stderr, "thronectl: %s; trying again every %v\n", clean(followErrorText(err)), followRetry)
+				fmt.Fprintf(c.stderr, "rebctl: %s; trying again every %v\n", clean(followErrorText(err)), followRetry)
 				failing = true
 			}
 			if followPause(ctx, followRetry) != nil {
@@ -89,28 +89,28 @@ func (c *cli) followLogs(cl *throne.Client, n int) error {
 		failing = false
 		dropped := logs.Dropped
 		if started && logs.Instance != q.Instance {
-			fmt.Fprintln(c.stderr, "thronectl: Throne restarted")
+			fmt.Fprintln(c.stderr, "rebctl: RebConnect restarted")
 			if len(logs.Lines) > 0 {
 				dropped = logs.Lines[0].Seq - 1
 			}
 		}
 		if dropped == 1 {
-			fmt.Fprintln(c.stderr, "thronectl: 1 line was dropped")
+			fmt.Fprintln(c.stderr, "rebctl: 1 line was dropped")
 		} else if dropped > 1 {
-			fmt.Fprintf(c.stderr, "thronectl: %d lines were dropped\n", dropped)
+			fmt.Fprintf(c.stderr, "rebctl: %d lines were dropped\n", dropped)
 		}
 		if err := c.writeLogs(logs.Lines); err != nil {
 			return err
 		}
 		started = true
-		q = throne.LogQuery{Instance: logs.Instance, After: logs.Cursor, Limit: maxLogLines, Wait: followWait}
+		q = rebconnect.LogQuery{Instance: logs.Instance, After: logs.Cursor, Limit: maxLogLines, Wait: followWait}
 	}
 }
 
 // logsPage asks for a page of the log on the Session in *s, which it opens first when there
 // is none and drops after a failed exchange. --timeout bounds each request on top of the
-// time Throne may hold it.
-func (c *cli) logsPage(ctx context.Context, cl *throne.Client, s **throne.Session, q throne.LogQuery) (*throne.Logs, error) {
+// time RebConnect may hold it.
+func (c *cli) logsPage(ctx context.Context, cl *rebconnect.Client, s **rebconnect.Session, q rebconnect.LogQuery) (*rebconnect.Logs, error) {
 	if c.timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, q.Wait+c.timeout)
@@ -123,7 +123,7 @@ func (c *cli) logsPage(ctx context.Context, cl *throne.Client, s **throne.Sessio
 		}
 	}
 	logs, err := (*s).Logs(ctx, q)
-	var apiErr *throne.APIError
+	var apiErr *rebconnect.APIError
 	if err != nil && !errors.As(err, &apiErr) {
 		(*s).Close()
 		*s = nil
@@ -132,18 +132,18 @@ func (c *cli) logsPage(ctx context.Context, cl *throne.Client, s **throne.Sessio
 }
 
 // followRetryable says whether logs -f tries again after err: after any error but a
-// response of Throne's other than a 503, which a restarting Throne gives.
+// response of RebConnect's other than a 503, which a restarting RebConnect gives.
 func followRetryable(err error) bool {
-	var apiErr *throne.APIError
+	var apiErr *rebconnect.APIError
 	return !errors.As(err, &apiErr) || apiErr.Status == 503
 }
 
 func followErrorText(err error) string {
-	var apiErr *throne.APIError
+	var apiErr *rebconnect.APIError
 	if errors.As(err, &apiErr) {
 		return apiErr.Code + ": " + apiErr.Message
 	}
-	return strings.TrimPrefix(err.Error(), "throne: ")
+	return strings.TrimPrefix(err.Error(), "rebconnect: ")
 }
 
 // followPause waits d, or returns ctx's error when ctx ends first.
@@ -162,7 +162,7 @@ func followPause(ctx context.Context, d time.Duration) error {
 var logEscape = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]`)
 
 // writeLogs prints lines of the log: their text, or with --json each line as a JSON object.
-func (c *cli) writeLogs(lines []throne.LogLine) error {
+func (c *cli) writeLogs(lines []rebconnect.LogLine) error {
 	var b bytes.Buffer
 	enc := json.NewEncoder(&b)
 	enc.SetEscapeHTML(false)

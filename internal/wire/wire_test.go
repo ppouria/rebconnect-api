@@ -59,7 +59,7 @@ func loadVectors(t *testing.T) []vectorCase {
 	if err := json.Unmarshal(b, &doc); err != nil {
 		t.Fatal(err)
 	}
-	if doc.Protocol != "throne-api/1" || len(doc.Cases) == 0 {
+	if doc.Protocol != "rebconnect-api/1" || len(doc.Cases) == 0 {
 		t.Fatalf("unexpected vector file: protocol %q, %d cases", doc.Protocol, len(doc.Cases))
 	}
 	return doc.Cases

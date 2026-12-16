@@ -18,13 +18,13 @@ import (
 	"testing"
 	"time"
 
-	throne "github.com/throneproj/Throne-api"
-	"github.com/throneproj/Throne-api/internal/testserver"
+	rebconnect "github.com/ppouria/rebconnect-api"
+	"github.com/ppouria/rebconnect-api/internal/testserver"
 )
 
 func TestMain(m *testing.M) {
-	// The completion scripts run a copy of the test binary as thronectl.
-	if os.Getenv("THRONECTL_TEST_MAIN") == "1" {
+	// The completion scripts run a copy of the test binary as rebctl.
+	if os.Getenv("REBCONNECTCTL_TEST_MAIN") == "1" {
 		main()
 	}
 	os.Exit(m.Run())
@@ -176,7 +176,7 @@ func TestComplete(t *testing.T) {
 		{[]string{"status", "--", "-"}, nil, ":0"},
 		{[]string{"version", ""}, nil, ":0"},
 	}
-	env := map[string]string{"THRONE_ADDR": "127.0.0.1:1"}
+	env := map[string]string{"REBCONNECT_ADDR": "127.0.0.1:1"}
 	for _, tt := range tests {
 		texts, _, directive := suggest(t, env, tt.words...)
 		if !reflect.DeepEqual(texts, tt.want) || directive != tt.directive {
@@ -212,7 +212,7 @@ func callPathsFor(goos string, paths ...string) []string {
 	return paths
 }
 
-func TestCompleteFromThrone(t *testing.T) {
+func TestCompleteFromRebConnect(t *testing.T) {
 	f, env := startFake(t)
 	f.on("GET /v1/groups", ok(`{"groups":[{"id":0,"name":"Default"},{"id":3,"name":"Provider","subscription":true}]}`))
 	f.on("GET /v1/routes", ok(`{"routes":[{"id":0,"name":"Default"},{"id":2,"name":"Bypass","active":true}]}`))
@@ -274,8 +274,8 @@ func TestCompleteFromThrone(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	for _, words := range [][]string{
-		{"--addr", env["THRONE_ADDR"], "route", "--key-file", keyFile, ""},
-		{"--key-file=~/key", "route", "--addr=" + env["THRONE_ADDR"], ""},
+		{"--addr", env["REBCONNECT_ADDR"], "route", "--key-file", keyFile, ""},
+		{"--key-file=~/key", "route", "--addr=" + env["REBCONNECT_ADDR"], ""},
 	} {
 		if texts, _, _ := suggest(t, nil, words...); !reflect.DeepEqual(texts, []string{"0", "2"}) {
 			t.Errorf("complete %q: %q", words, texts)
@@ -283,7 +283,7 @@ func TestCompleteFromThrone(t *testing.T) {
 	}
 }
 
-func TestCompleteWithoutThrone(t *testing.T) {
+func TestCompleteWithoutRebConnect(t *testing.T) {
 	f, env := startFake(t)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -292,11 +292,11 @@ func TestCompleteWithoutThrone(t *testing.T) {
 	closed := ln.Addr().String()
 	ln.Close()
 	for _, e := range []map[string]string{
-		{"THRONE_ADDR": env["THRONE_ADDR"]},
-		{"THRONE_ADDR": env["THRONE_ADDR"], "THRONE_KEY": "not a key"},
-		{"THRONE_ADDR": env["THRONE_ADDR"], "THRONE_KEY_FILE": filepath.Join(t.TempDir(), "missing")},
-		{"THRONE_ADDR": env["THRONE_ADDR"], "THRONE_KEY": otherKey},
-		{"THRONE_ADDR": closed, "THRONE_KEY": testKey},
+		{"REBCONNECT_ADDR": env["REBCONNECT_ADDR"]},
+		{"REBCONNECT_ADDR": env["REBCONNECT_ADDR"], "REBCONNECT_KEY": "not a key"},
+		{"REBCONNECT_ADDR": env["REBCONNECT_ADDR"], "REBCONNECT_KEY_FILE": filepath.Join(t.TempDir(), "missing")},
+		{"REBCONNECT_ADDR": env["REBCONNECT_ADDR"], "REBCONNECT_KEY": otherKey},
+		{"REBCONNECT_ADDR": closed, "REBCONNECT_KEY": testKey},
 	} {
 		start := time.Now()
 		if texts, _, directive := suggest(t, e, "connect", ""); !reflect.DeepEqual(texts, []string{"last", "best"}) || directive != ":0" {
@@ -310,7 +310,7 @@ func TestCompleteWithoutThrone(t *testing.T) {
 		}
 	}
 	if n := len(f.requests()); n != 0 {
-		t.Errorf("%d requests reached Throne without the right key", n)
+		t.Errorf("%d requests reached RebConnect without the right key", n)
 	}
 
 	f.on("GET /v1/profiles", func(*testserver.Request) *testserver.Response {
@@ -320,7 +320,7 @@ func TestCompleteWithoutThrone(t *testing.T) {
 		t.Errorf("profiles failed: %q", texts)
 	}
 
-	// Throne that does not answer within the deadline.
+	// RebConnect that does not answer within the deadline.
 	defer func(d time.Duration) { completionWait = d }(completionWait)
 	completionWait = 200 * time.Millisecond
 	f.on("GET /v1/profiles", func(r *testserver.Request) *testserver.Response {
@@ -329,16 +329,16 @@ func TestCompleteWithoutThrone(t *testing.T) {
 	})
 	start := time.Now()
 	if texts, _, _ := suggest(t, env, "clear", ""); texts != nil || time.Since(start) > 900*time.Millisecond {
-		t.Errorf("slow Throne: %q after %v", texts, time.Since(start))
+		t.Errorf("slow RebConnect: %q after %v", texts, time.Since(start))
 	}
 
 	// A key file that does not open in time, as on a share that is gone.
 	release := make(chan struct{})
 	defer close(release)
-	defer func(f func(*cli) (throne.Key, error)) { completionKey = f }(completionKey)
-	completionKey = func(*cli) (throne.Key, error) {
+	defer func(f func(*cli) (rebconnect.Key, error)) { completionKey = f }(completionKey)
+	completionKey = func(*cli) (rebconnect.Key, error) {
 		<-release
-		return throne.Key{}, errors.New("too late")
+		return rebconnect.Key{}, errors.New("too late")
 	}
 	start = time.Now()
 	if texts, _, _ := suggest(t, env, "connect", ""); !reflect.DeepEqual(texts, []string{"last", "best"}) || time.Since(start) > 900*time.Millisecond {
@@ -363,13 +363,13 @@ func TestCompleteKeyFileNotRegular(t *testing.T) {
 	completionWait = 10 * time.Second
 	for _, name := range names {
 		start := time.Now()
-		e := map[string]string{"THRONE_ADDR": env["THRONE_ADDR"], "THRONE_KEY_FILE": name}
+		e := map[string]string{"REBCONNECT_ADDR": env["REBCONNECT_ADDR"], "REBCONNECT_KEY_FILE": name}
 		if texts, _, _ := suggest(t, e, "connect", ""); !reflect.DeepEqual(texts, []string{"last", "best"}) || time.Since(start) > 5*time.Second {
 			t.Errorf("key file %s: %q after %v", name, texts, time.Since(start))
 		}
 	}
 	if n := len(f.requests()); n != 0 {
-		t.Errorf("%d requests reached Throne without a key", n)
+		t.Errorf("%d requests reached RebConnect without a key", n)
 	}
 }
 
@@ -428,16 +428,16 @@ func TestCompletionCoversFlags(t *testing.T) {
 		for name, takesValue := range flags {
 			known[name] = true
 			if !slices.Contains(texts, flagText(name)) {
-				t.Errorf("thronectl %s: completion does not offer %s", cmd.name, flagText(name))
+				t.Errorf("rebctl %s: completion does not offer %s", cmd.name, flagText(name))
 			}
 			if _, ok := flagValues[name]; takesValue && !ok {
-				t.Errorf("thronectl %s: flagValues lacks %s, which takes a value", cmd.name, flagText(name))
+				t.Errorf("rebctl %s: flagValues lacks %s, which takes a value", cmd.name, flagText(name))
 			}
 			// The word after a flag that takes a value is no argument.
 			after, _, _ := suggest(t, nil, cmd.name, flagText(name), "")
 			positional, _, _ := suggest(t, nil, cmd.name, "")
 			if takesValue && positional != nil && reflect.DeepEqual(after, positional) {
-				t.Errorf("thronectl %s %s: completes an argument, not the value", cmd.name, flagText(name))
+				t.Errorf("rebctl %s %s: completes an argument, not the value", cmd.name, flagText(name))
 			}
 		}
 	}
@@ -452,7 +452,7 @@ func TestCompletionCoversFlags(t *testing.T) {
 // commands refuse: a flag whose usage starts with a keyword, such as "add: ...", after
 // another keyword, and the flags of alternatives with the arguments they stand for.
 func TestCompletionFlagsLeftOut(t *testing.T) {
-	env := map[string]string{"THRONE_ADDR": "127.0.0.1:1"}
+	env := map[string]string{"REBCONNECT_ADDR": "127.0.0.1:1"}
 	refused := func(name string, args ...string) bool {
 		code, _, stderr := runCLI(t, env, args...)
 		msg, _, _ := strings.Cut(stderr, "\n")
@@ -476,12 +476,12 @@ func TestCompletionFlagsLeftOut(t *testing.T) {
 				return
 			}
 			if !slices.Contains(keywords, s) || !slices.Contains(strings.Fields(syntax.Replace(cmd.args)), s) {
-				t.Errorf("thronectl %s %s: %q is no keyword of the command", cmd.name, flagText(f.Name), s)
+				t.Errorf("rebctl %s %s: %q is no keyword of the command", cmd.name, flagText(f.Name), s)
 			}
 			for _, k := range keywords {
 				if k != s && !refused(f.Name, append([]string{cmd.name, k}, withValue(f)...)...) &&
 					!refused(f.Name, append([]string{cmd.name, k, "x"}, withValue(f)...)...) {
-					t.Errorf("thronectl %s %s %s: completion leaves the flag out, but the command takes it", cmd.name, k, flagText(f.Name))
+					t.Errorf("rebctl %s %s %s: completion leaves the flag out, but the command takes it", cmd.name, k, flagText(f.Name))
 				}
 			}
 		})
@@ -508,7 +508,7 @@ func TestCompletionFlagsLeftOut(t *testing.T) {
 				arg = "0"
 			}
 			if !refused(fl, append(args, arg)...) {
-				t.Errorf("thronectl %s: takes %s with an argument, but completion offers one or the other", name, flagText(fl))
+				t.Errorf("rebctl %s: takes %s with an argument, but completion offers one or the other", name, flagText(fl))
 			}
 		}
 	}
@@ -541,7 +541,7 @@ func TestCompletionCoversSynopsis(t *testing.T) {
 		}
 		for _, word := range strings.Fields(syntax.Replace(placeholder.ReplaceAllString(cmd.args, " "))) {
 			if keyword.MatchString(word) && !offered[word] {
-				t.Errorf("thronectl %s: completion does not offer %q", cmd.name, word)
+				t.Errorf("rebctl %s: completion does not offer %q", cmd.name, word)
 			}
 		}
 	}
@@ -587,8 +587,8 @@ func TestCompletionScripts(t *testing.T) {
 		}
 	}
 	code, stdout, _ := runCLI(t, nil, "help", "completion")
-	for _, want := range []string{"Usage: thronectl completion bash | zsh | fish | powershell", `eval "$(thronectl completion bash)"`,
-		"source <(thronectl completion zsh)", "_thronectl", "~/.config/fish/completions/thronectl.fish", "Out-String | Invoke-Expression"} {
+	for _, want := range []string{"Usage: rebctl completion bash | zsh | fish | powershell", `eval "$(rebctl completion bash)"`,
+		"source <(rebctl completion zsh)", "_rebctl", "~/.config/fish/completions/rebctl.fish", "Out-String | Invoke-Expression"} {
 		if code != 0 || !strings.Contains(stdout, want) {
 			t.Errorf("help completion lacks %q:\n%s", want, stdout)
 		}
@@ -612,7 +612,7 @@ func shell(t *testing.T, name string, check ...string) string {
 }
 
 // bashPath returns the path of bash, or skips the test. On Windows it must be the bash of Git
-// or MSYS2, not that of the Windows Subsystem for Linux, which cannot run thronectl.exe.
+// or MSYS2, not that of the Windows Subsystem for Linux, which cannot run rebctl.exe.
 func bashPath(t *testing.T) string {
 	t.Helper()
 	path := shell(t, "bash", "-c", "true")
@@ -666,7 +666,7 @@ if ($errors) { $errors | ForEach-Object { $_.ToString() }; exit 1 }
 }
 
 // scriptEnv returns the environment for a shell that runs a copy of the test binary as
-// thronectl, with the Throne settings in env and no others.
+// rebctl, with the RebConnect settings in env and no others.
 func scriptEnv(t *testing.T, env map[string]string) []string {
 	t.Helper()
 	exe, err := os.Executable()
@@ -678,7 +678,7 @@ func scriptEnv(t *testing.T, env map[string]string) []string {
 		t.Fatal(err)
 	}
 	bin := t.TempDir()
-	name := "thronectl"
+	name := "rebctl"
 	if runtime.GOOS == "windows" {
 		name += ".exe"
 	}
@@ -688,11 +688,11 @@ func scriptEnv(t *testing.T, env map[string]string) []string {
 	var out []string
 	for _, kv := range os.Environ() {
 		k, _, _ := strings.Cut(kv, "=")
-		if !strings.EqualFold(k, "PATH") && !strings.HasPrefix(strings.ToUpper(k), "THRONE") {
+		if !strings.EqualFold(k, "PATH") && !strings.HasPrefix(strings.ToUpper(k), "REBCONNECT") {
 			out = append(out, kv)
 		}
 	}
-	out = append(out, "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"), "THRONECTL_TEST_MAIN=1")
+	out = append(out, "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"), "REBCONNECTCTL_TEST_MAIN=1")
 	for k, v := range env {
 		out = append(out, k+"="+v)
 	}
@@ -700,14 +700,14 @@ func scriptEnv(t *testing.T, env map[string]string) []string {
 }
 
 // fileDir makes a directory with files for file name completion, and the key in a
-// directory below it, sub dir/throne.key.
+// directory below it, sub dir/rebconnect.key.
 func fileDir(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	if err := os.Mkdir(filepath.Join(dir, "sub dir"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for name, text := range map[string]string{"k ey.txt": "", "other": "", "x@y.txt": "", "sub dir/throne.key": testKey + "\n"} {
+	for name, text := range map[string]string{"k ey.txt": "", "other": "", "x@y.txt": "", "sub dir/rebconnect.key": testKey + "\n"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -749,8 +749,8 @@ func readlineWord(line string) string {
 func TestBashCompletion(t *testing.T) {
 	bash := bashPath(t)
 	script := filepath.ToSlash(writeScript(t, t.TempDir(), "bash"))
-	_, throne := startFake(t)
-	env := scriptEnv(t, map[string]string{"THRONE_ADDR": throne["THRONE_ADDR"]})
+	_, rebconnect := startFake(t)
+	env := scriptEnv(t, map[string]string{"REBCONNECT_ADDR": rebconnect["REBCONNECT_ADDR"]})
 	dir := fileDir(t)
 	const driver = `[[ $1 == old ]] && enable -n compopt
 source "$2"
@@ -763,14 +763,14 @@ COLUMNS=100
 word=$6
 shift 6
 COMP_WORDS=("$@")
-_thronectl thronectl "$word" "${COMP_WORDS[COMP_CWORD-1]}"
+_rebctl rebctl "$word" "${COMP_WORDS[COMP_CWORD-1]}"
 for c in ${COMPREPLY[@]+"${COMPREPLY[@]}"}; do printf '%s\n' "$c"; done`
 	profiles := []string{"0", "1", "2", "best", "last"}
 	// An absolute path, which on Windows bash splits at the colon after the drive.
 	abs := filepath.ToSlash(dir) + "/k"
-	absWords, absWant := []string{"thronectl", "import", abs}, abs+" ey.txt"
+	absWords, absWant := []string{"rebctl", "import", abs}, abs+" ey.txt"
 	if before, after, ok := strings.Cut(abs, ":"); ok {
-		absWords = []string{"thronectl", "import", before, ":", after}
+		absWords = []string{"rebctl", "import", before, ":", after}
 		_, absWant, _ = strings.Cut(absWant, ":")
 	}
 	tests := []struct {
@@ -780,59 +780,59 @@ for c in ${COMPREPLY[@]+"${COMPREPLY[@]}"}; do printf '%s\n' "$c"; done`
 		descs bool // after a TAB, which shows descriptions in a list, not menu-complete
 		old   bool // without compopt, as bash 3.2 runs; it does not split at = and : either
 	}{
-		{line: "thronectl con", words: []string{"thronectl", "con"}, want: []string{"connect"}},
-		{line: "thronectl tun ", words: []string{"thronectl", "tun", ""}, want: []string{"off", "on", "toggle"}},
-		{line: "thronectl settings set kill_switch=", words: []string{"thronectl", "settings", "set", "kill_switch", "="},
+		{line: "rebctl con", words: []string{"rebctl", "con"}, want: []string{"connect"}},
+		{line: "rebctl tun ", words: []string{"rebctl", "tun", ""}, want: []string{"off", "on", "toggle"}},
+		{line: "rebctl settings set kill_switch=", words: []string{"rebctl", "settings", "set", "kill_switch", "="},
 			want: []string{"false", "true"}},
-		{line: "thronectl settings set kill_switch=t", words: []string{"thronectl", "settings", "set", "kill_switch", "=", "t"},
+		{line: "rebctl settings set kill_switch=t", words: []string{"rebctl", "settings", "set", "kill_switch", "=", "t"},
 			want: []string{"true"}},
-		{line: "thronectl settings set kill_switch=t", words: []string{"thronectl", "settings", "set", "kill_switch=t"},
+		{line: "rebctl settings set kill_switch=t", words: []string{"rebctl", "settings", "set", "kill_switch=t"},
 			want: []string{"true"}},
-		{line: "thronectl traffic --by=a", words: []string{"thronectl", "traffic", "--by", "=", "a"}, want: []string{"app"}},
-		{line: "thronectl traffic --by=a", words: []string{"thronectl", "traffic", "--by=a"}, want: []string{"app"}},
-		{line: "thronectl traffic --by=", words: []string{"thronectl", "traffic", "--by="}, want: []string{"app", "profile"}},
-		{line: "thronectl backup create --parts profiles,ro", words: []string{"thronectl", "backup", "create", "--parts", "profiles,ro"},
+		{line: "rebctl traffic --by=a", words: []string{"rebctl", "traffic", "--by", "=", "a"}, want: []string{"app"}},
+		{line: "rebctl traffic --by=a", words: []string{"rebctl", "traffic", "--by=a"}, want: []string{"app"}},
+		{line: "rebctl traffic --by=", words: []string{"rebctl", "traffic", "--by="}, want: []string{"app", "profile"}},
+		{line: "rebctl backup create --parts profiles,ro", words: []string{"rebctl", "backup", "create", "--parts", "profiles,ro"},
 			want: []string{"profiles,routes"}},
-		{line: `thronectl --key-file "x y" tu`, words: []string{"thronectl", "--key-file", `"x y"`, "tu"}, want: []string{"tun"}},
-		{line: "thronectl --addr=127.0.0.1:1 tun t", words: []string{"thronectl", "--addr", "=", "127.0.0.1", ":", "1", "tun", "t"},
+		{line: `rebctl --key-file "x y" tu`, words: []string{"rebctl", "--key-file", `"x y"`, "tu"}, want: []string{"tun"}},
+		{line: "rebctl --addr=127.0.0.1:1 tun t", words: []string{"rebctl", "--addr", "=", "127.0.0.1", ":", "1", "tun", "t"},
 			want: []string{"toggle"}},
-		{line: "thronectl --key-file=k", words: []string{"thronectl", "--key-file", "=", "k"}, want: []string{"k ey.txt"}},
-		{line: "thronectl --key-file=k", words: []string{"thronectl", "--key-file=k"}, want: []string{"k ey.txt"}},
-		{line: "thronectl import ", words: []string{"thronectl", "import", ""}, want: []string{"-", "k ey.txt", "other", "sub dir", "x@y.txt"}},
-		{line: "thronectl import x@y", words: []string{"thronectl", "import", "x", "@", "y"}, want: []string{"y.txt"}},
-		{line: "thronectl import a=", words: []string{"thronectl", "import", "a", "="}},
-		{line: `thronectl import k\ e`, words: []string{"thronectl", "import", `k\ e`}, want: []string{"k ey.txt"}},
-		{line: "thronectl import " + abs, words: absWords, want: []string{absWant}},
-		{line: "thronectl web --state-dir ", words: []string{"thronectl", "web", "--state-dir", ""}, want: []string{"sub dir"}},
-		{line: "thronectl web --state-dir=s", words: []string{"thronectl", "web", "--state-dir", "=", "s"}, want: []string{"sub dir"}},
-		{line: "thronectl web --state-dir k", words: []string{"thronectl", "web", "--state-dir", "k"}},
-		{line: "thronectl status ", words: []string{"thronectl", "status", ""}},
-		{line: "thronectl call GET /v1/s", words: []string{"thronectl", "call", "GET", "/v1/s"},
+		{line: "rebctl --key-file=k", words: []string{"rebctl", "--key-file", "=", "k"}, want: []string{"k ey.txt"}},
+		{line: "rebctl --key-file=k", words: []string{"rebctl", "--key-file=k"}, want: []string{"k ey.txt"}},
+		{line: "rebctl import ", words: []string{"rebctl", "import", ""}, want: []string{"-", "k ey.txt", "other", "sub dir", "x@y.txt"}},
+		{line: "rebctl import x@y", words: []string{"rebctl", "import", "x", "@", "y"}, want: []string{"y.txt"}},
+		{line: "rebctl import a=", words: []string{"rebctl", "import", "a", "="}},
+		{line: `rebctl import k\ e`, words: []string{"rebctl", "import", `k\ e`}, want: []string{"k ey.txt"}},
+		{line: "rebctl import " + abs, words: absWords, want: []string{absWant}},
+		{line: "rebctl web --state-dir ", words: []string{"rebctl", "web", "--state-dir", ""}, want: []string{"sub dir"}},
+		{line: "rebctl web --state-dir=s", words: []string{"rebctl", "web", "--state-dir", "=", "s"}, want: []string{"sub dir"}},
+		{line: "rebctl web --state-dir k", words: []string{"rebctl", "web", "--state-dir", "k"}},
+		{line: "rebctl status ", words: []string{"rebctl", "status", ""}},
+		{line: "rebctl call GET /v1/s", words: []string{"rebctl", "call", "GET", "/v1/s"},
 			want: []string{"/v1/settings", "/v1/stats/live", "/v1/stats/traffic", "/v1/status"}},
 
-		{line: "thronectl connect ", words: []string{"thronectl", "connect", ""}, want: []string{"best", "last"}},
-		{line: `thronectl --key-file "sub dir/throne.key" connect `, words: []string{"thronectl", "--key-file", `"sub dir/throne.key"`, "connect", ""},
+		{line: "rebctl connect ", words: []string{"rebctl", "connect", ""}, want: []string{"best", "last"}},
+		{line: `rebctl --key-file "sub dir/rebconnect.key" connect `, words: []string{"rebctl", "--key-file", `"sub dir/rebconnect.key"`, "connect", ""},
 			want: profiles},
-		{line: `thronectl --key-file sub\ dir/throne.key connect `, words: []string{"thronectl", "--key-file", `sub\ dir/throne.key`, "connect", ""},
+		{line: `rebctl --key-file sub\ dir/rebconnect.key connect `, words: []string{"rebctl", "--key-file", `sub\ dir/rebconnect.key`, "connect", ""},
 			want: profiles},
-		{line: `thronectl --key-file="sub dir/throne.key" connect `,
-			words: []string{"thronectl", "--key-file", "=", `"sub dir/throne.key"`, "connect", ""}, want: profiles},
-		{line: `thronectl --key-file 'sub dir'/throne.key connect `, words: []string{"thronectl", "--key-file", `'sub dir'/throne.key`, "connect", ""},
+		{line: `rebctl --key-file="sub dir/rebconnect.key" connect `,
+			words: []string{"rebctl", "--key-file", "=", `"sub dir/rebconnect.key"`, "connect", ""}, want: profiles},
+		{line: `rebctl --key-file 'sub dir'/rebconnect.key connect `, words: []string{"rebctl", "--key-file", `'sub dir'/rebconnect.key`, "connect", ""},
 			want: profiles},
 
-		{line: "thronectl co", words: []string{"thronectl", "co"}, descs: true, want: []string{
+		{line: "rebctl co", words: []string{"rebctl", "co"}, descs: true, want: []string{
 			"completion  (Print a shell completion script)",
 			"connect     (Start a profile: by ID, the last one, or the one with the lowest latency)"}},
-		{line: "thronectl conn", words: []string{"thronectl", "conn"}, descs: true, want: []string{"connect"}},
+		{line: "rebctl conn", words: []string{"rebctl", "conn"}, descs: true, want: []string{"connect"}},
 
-		{line: "thronectl conn", words: []string{"thronectl", "conn"}, old: true, want: []string{"connect "}},
-		{line: "thronectl settings set ki", words: []string{"thronectl", "settings", "set", "ki"}, old: true, want: []string{"kill_switch="}},
-		{line: "thronectl traffic --by=a", words: []string{"thronectl", "traffic", "--by=a"}, old: true, want: []string{"app "}},
-		{line: "thronectl import k", words: []string{"thronectl", "import", "k"}, old: true, want: []string{`k\ ey.txt `}},
-		{line: "thronectl import su", words: []string{"thronectl", "import", "su"}, old: true, want: []string{`sub\ dir/`}},
-		{line: `thronectl import "k`, words: []string{"thronectl", "import", `"k`}, old: true, want: []string{"k ey.txt"}},
-		{line: "thronectl --key-file=k", words: []string{"thronectl", "--key-file=k"}, old: true, want: []string{`k\ ey.txt `}},
-		{line: "thronectl web --state-dir ", words: []string{"thronectl", "web", "--state-dir", ""}, old: true, want: []string{`sub\ dir/`}},
+		{line: "rebctl conn", words: []string{"rebctl", "conn"}, old: true, want: []string{"connect "}},
+		{line: "rebctl settings set ki", words: []string{"rebctl", "settings", "set", "ki"}, old: true, want: []string{"kill_switch="}},
+		{line: "rebctl traffic --by=a", words: []string{"rebctl", "traffic", "--by=a"}, old: true, want: []string{"app "}},
+		{line: "rebctl import k", words: []string{"rebctl", "import", "k"}, old: true, want: []string{`k\ ey.txt `}},
+		{line: "rebctl import su", words: []string{"rebctl", "import", "su"}, old: true, want: []string{`sub\ dir/`}},
+		{line: `rebctl import "k`, words: []string{"rebctl", "import", `"k`}, old: true, want: []string{"k ey.txt"}},
+		{line: "rebctl --key-file=k", words: []string{"rebctl", "--key-file=k"}, old: true, want: []string{`k\ ey.txt `}},
+		{line: "rebctl web --state-dir ", words: []string{"rebctl", "web", "--state-dir", ""}, old: true, want: []string{`sub\ dir/`}},
 	}
 	for _, tt := range tests {
 		version, typ := "", "37"
@@ -862,7 +862,7 @@ for c in ${COMPREPLY[@]+"${COMPREPLY[@]}"}; do printf '%s\n' "$c"; done`
 }
 
 func TestPowerShellCompletion(t *testing.T) {
-	_, throne := startFake(t)
+	_, rebconnect := startFake(t)
 	dir := fileDir(t)
 	here := "." + string(filepath.Separator)
 	profiles := []string{"last", "best", "0", "1", "2"}
@@ -871,24 +871,24 @@ func TestPowerShellCompletion(t *testing.T) {
 		want []string
 		cd   string // a directory to go to with Set-Location first
 	}{
-		{line: "thronectl con", want: []string{"connect"}},
-		{line: "thronectl tun ", want: []string{"on", "off", "toggle"}},
-		{line: "thronectl backup create --parts profiles,ro", want: []string{"routes"}},
-		{line: "thronectl traffic --by=a", want: []string{"--by=app"}},
-		{line: `thronectl --key-file 'my dir\k' tun t`, want: []string{"toggle"}},
-		{line: `thronectl --key-file "C:\a b\" tun t`, want: []string{"toggle"}},
-		{line: "thronectl connect ", want: profiles},
-		{line: "thronectl import ", want: []string{"-", "'" + here + "k ey.txt'", here + "other", here + "x@y.txt", "'" + here + "sub dir'"}},
-		{line: "thronectl --key-file=k", want: []string{"--key-file='" + here + "k ey.txt'"}},
-		{line: "thronectl web --state-dir ", want: []string{"'" + here + "sub dir'"}},
-		{line: "thronectl web --state-dir=s", want: []string{"--state-dir='" + here + "sub dir'"}},
-		{line: "thronectl status "},
-		{line: "thronectl --addr "},
-		{line: "thronectl connect --max-age "},
-		{line: "thronectl --key-file " + here + "throne.key connect ", want: profiles, cd: "sub dir"},
-		{line: `thronectl --key-file "$PWD` + string(filepath.Separator) + `throne.key" connect `, want: profiles},
-		{line: "thronectl --key-file $PWD" + string(filepath.Separator) + "throne.key connect ", want: profiles},
-		{line: `thronectl --key-file "$(Get-Location)` + string(filepath.Separator) + `throne.key" connect `, want: []string{"last", "best"}},
+		{line: "rebctl con", want: []string{"connect"}},
+		{line: "rebctl tun ", want: []string{"on", "off", "toggle"}},
+		{line: "rebctl backup create --parts profiles,ro", want: []string{"routes"}},
+		{line: "rebctl traffic --by=a", want: []string{"--by=app"}},
+		{line: `rebctl --key-file 'my dir\k' tun t`, want: []string{"toggle"}},
+		{line: `rebctl --key-file "C:\a b\" tun t`, want: []string{"toggle"}},
+		{line: "rebctl connect ", want: profiles},
+		{line: "rebctl import ", want: []string{"-", "'" + here + "k ey.txt'", here + "other", here + "x@y.txt", "'" + here + "sub dir'"}},
+		{line: "rebctl --key-file=k", want: []string{"--key-file='" + here + "k ey.txt'"}},
+		{line: "rebctl web --state-dir ", want: []string{"'" + here + "sub dir'"}},
+		{line: "rebctl web --state-dir=s", want: []string{"--state-dir='" + here + "sub dir'"}},
+		{line: "rebctl status "},
+		{line: "rebctl --addr "},
+		{line: "rebctl connect --max-age "},
+		{line: "rebctl --key-file " + here + "rebconnect.key connect ", want: profiles, cd: "sub dir"},
+		{line: `rebctl --key-file "$PWD` + string(filepath.Separator) + `rebconnect.key" connect `, want: profiles},
+		{line: "rebctl --key-file $PWD" + string(filepath.Separator) + "rebconnect.key connect ", want: profiles},
+		{line: `rebctl --key-file "$(Get-Location)` + string(filepath.Separator) + `rebconnect.key" connect `, want: []string{"last", "best"}},
 	}
 	var driver strings.Builder
 	driver.WriteString("param($script)\n. $script\n")
@@ -908,7 +908,7 @@ func TestPowerShellCompletion(t *testing.T) {
 		t.Fatal(err)
 	}
 	script := writeScript(t, scripts, "powershell")
-	env := scriptEnv(t, throne)
+	env := scriptEnv(t, rebconnect)
 	for _, ps := range []string{"pwsh", "powershell"} {
 		t.Run(ps, func(t *testing.T) {
 			path := shell(t, ps, "-NoProfile", "-NonInteractive", "-Command", "exit 0")

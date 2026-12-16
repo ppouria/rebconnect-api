@@ -1,4 +1,4 @@
-package fakethrone
+package fakerebconnect
 
 import (
 	"context"
@@ -10,14 +10,14 @@ import (
 	"strings"
 	"time"
 
-	throne "github.com/throneproj/Throne-api"
+	rebconnect "github.com/ppouria/rebconnect-api"
 )
 
 // routeData is what a routing profile holds besides its Route.
 type routeData struct {
 	kind                 string
 	defaultOutbound      int
-	rules                []throne.RouteRule // attribute maps are never changed once made
+	rules                []rebconnect.RouteRule // attribute maps are never changed once made
 	raw                  string
 	prevent              bool
 	remoteURL            string
@@ -25,10 +25,10 @@ type routeData struct {
 	remoteUpdatedAt      int64
 	endpoints, innerHops []int
 	customDNS            bool
-	dns                  *throne.RouteDNS
+	dns                  *rebconnect.RouteDNS
 }
 
-// ruleAttributes are those of Throne's rule editor on Linux, which the fake runs as.
+// ruleAttributes are those of RebConnect's rule editor on Linux, which the fake runs as.
 var ruleAttributes = []string{"ip_version", "network", "protocol", "inbound", "domain", "domain_suffix", "domain_keyword",
 	"domain_regex", "source_ip_cidr", "source_ip_is_private", "ip_cidr", "ip_is_private", "source_port", "source_port_range",
 	"port", "port_range", "process_name", "process_path", "process_path_regex", "package_name", "wifi_ssid", "wifi_bssid",
@@ -62,10 +62,10 @@ var actionScopes = map[string][]string{
 	"strategy": {"resolve"},
 }
 
-var ruleTypes = []string{throne.RuleCustom, "simple_address_proxy", "simple_address_bypass", "simple_address_block",
+var ruleTypes = []string{rebconnect.RuleCustom, "simple_address_proxy", "simple_address_bypass", "simple_address_block",
 	"simple_process_name_proxy", "simple_process_name_bypass", "simple_process_name_block", "simple_process_path_proxy",
 	"simple_process_path_bypass", "simple_process_path_block", "simple_address_warp_bypass",
-	"simple_process_name_warp_bypass", "simple_process_path_warp_bypass", throne.RuleEndpoint}
+	"simple_process_name_warp_bypass", "simple_process_path_warp_bypass", rebconnect.RuleEndpoint}
 
 // simpleKind is the simple rules of one action, under key in the simple object.
 type simpleKind struct {
@@ -74,10 +74,10 @@ type simpleKind struct {
 }
 
 var simpleKinds = []simpleKind{
-	{"proxy", "proxy", "proxy", "Proxy", "route", throne.OutboundProxy},
-	{"direct", "bypass", "direct", "Bypass", "route", throne.OutboundDirect},
+	{"proxy", "proxy", "proxy", "Proxy", "route", rebconnect.OutboundProxy},
+	{"direct", "bypass", "direct", "Bypass", "route", rebconnect.OutboundDirect},
 	{"block", "block", "block", "Block", "reject", 0},
-	{"warp_bypass", "warp_bypass", "warp-bypass", "Warp-bypass", "route", throne.OutboundWarpBypass},
+	{"warp_bypass", "warp_bypass", "warp-bypass", "Warp-bypass", "route", rebconnect.OutboundWarpBypass},
 }
 
 // simplePart is the rule of a simple action that holds these attributes.
@@ -108,31 +108,31 @@ func simpleKindOf(typ string) (simpleKind, simplePart, bool) {
 	return simpleKind{}, simplePart{}, false
 }
 
-// simpleRule returns a new simple rule of type typ, as Throne makes one.
-func simpleRule(typ string) (throne.RouteRule, bool) {
+// simpleRule returns a new simple rule of type typ, as RebConnect makes one.
+func simpleRule(typ string) (rebconnect.RouteRule, bool) {
 	k, p, ok := simpleKindOf(typ)
 	if !ok {
-		return throne.RouteRule{}, false
+		return rebconnect.RouteRule{}, false
 	}
 	attrs := map[string]any{"action": k.action}
 	if k.action == "route" {
 		attrs["outbound"] = k.outbound
 	}
-	return throne.RouteRule{Type: typ, Name: "Simple " + p.title + " " + k.title, Attributes: attrs}, true
+	return rebconnect.RouteRule{Type: typ, Name: "Simple " + p.title + " " + k.title, Attributes: attrs}, true
 }
 
 func attrKind(name string) (string, bool) {
 	switch {
 	case name == "outbound":
-		return throne.AttrOutbound, true
+		return rebconnect.AttrOutbound, true
 	case slices.Contains(boolAttributes, name):
-		return throne.AttrBool, true
+		return rebconnect.AttrBool, true
 	case selectValues[name] != nil:
-		return throne.AttrSelect, true
+		return rebconnect.AttrSelect, true
 	case slices.Contains(listAttributes, name):
-		return throne.AttrList, true
+		return rebconnect.AttrList, true
 	case slices.Contains(ruleAttributes, name):
-		return throne.AttrText, true
+		return rebconnect.AttrText, true
 	}
 	return "", false
 }
@@ -144,22 +144,22 @@ func isMatch(name string) bool {
 
 func usesOutbound(action string) bool { return slices.Contains(actionScopes["outbound"], action) }
 
-func routeSchema() throne.RouteSchema {
-	attrs := []throne.RuleAttribute{}
+func routeSchema() rebconnect.RouteSchema {
+	attrs := []rebconnect.RuleAttribute{}
 	for _, name := range ruleAttributes {
 		kind, _ := attrKind(name)
-		attrs = append(attrs, throne.RuleAttribute{Name: name, Kind: kind, Match: isMatch(name),
+		attrs = append(attrs, rebconnect.RuleAttribute{Name: name, Kind: kind, Match: isMatch(name),
 			Values: append([]string{}, selectValues[name]...), Actions: append([]string{}, actionScopes[name]...)})
 	}
-	return throne.RouteSchema{Attributes: attrs, RuleTypes: slices.Clone(ruleTypes), Outbounds: []throne.RouteOutbound{
-		{ID: throne.OutboundProxy, Name: "proxy"}, {ID: throne.OutboundDirect, Name: "direct"},
-		{ID: throne.OutboundBlock, Name: "block"}, {ID: throne.OutboundWarpBypass, Name: "warp-bypass"}}}
+	return rebconnect.RouteSchema{Attributes: attrs, RuleTypes: slices.Clone(ruleTypes), Outbounds: []rebconnect.RouteOutbound{
+		{ID: rebconnect.OutboundProxy, Name: "proxy"}, {ID: rebconnect.OutboundDirect, Name: "direct"},
+		{ID: rebconnect.OutboundBlock, Name: "block"}, {ID: rebconnect.OutboundWarpBypass, Name: "warp-bypass"}}}
 }
 
 // attrValue reads the value of an attribute of kind as the API writes it, or says what is wrong.
 func attrValue(kind string, v any) (any, string) {
 	switch kind {
-	case throne.AttrList:
+	case rebconnect.AttrList:
 		switch x := v.(type) {
 		case string:
 			if x = strings.TrimSpace(x); x == "" {
@@ -180,7 +180,7 @@ func attrValue(kind string, v any) (any, string) {
 			return list, ""
 		}
 		return nil, "want a list of strings"
-	case throne.AttrBool:
+	case rebconnect.AttrBool:
 		switch x := v.(type) {
 		case bool:
 			return x, ""
@@ -190,7 +190,7 @@ func attrValue(kind string, v any) (any, string) {
 			}
 		}
 		return nil, "want true or false"
-	case throne.AttrOutbound:
+	case rebconnect.AttrOutbound:
 		if n, isInt := integer(v); isInt {
 			return n, ""
 		}
@@ -219,55 +219,55 @@ func atDefault(v any) bool {
 	return false
 }
 
-func dnsHijack() throne.RouteRule {
-	return throne.RouteRule{Type: throne.RuleCustom, Name: "dns-hijack", Attributes: map[string]any{"protocol": "dns", "action": "hijack-dns"}}
+func dnsHijack() rebconnect.RouteRule {
+	return rebconnect.RouteRule{Type: rebconnect.RuleCustom, Name: "dns-hijack", Attributes: map[string]any{"protocol": "dns", "action": "hijack-dns"}}
 }
 
-func (s *Server) endpointRule(id int) throne.RouteRule {
+func (s *Server) endpointRule(id int) rebconnect.RouteRule {
 	name := "Endpoint"
 	if p := s.profiles[id]; p != nil {
 		name = p.Name + " route prefer"
 	}
-	return throne.RouteRule{Type: throne.RuleEndpoint, Name: name, Attributes: map[string]any{"action": "route", "outbound": id}}
+	return rebconnect.RouteRule{Type: rebconnect.RuleEndpoint, Name: name, Attributes: map[string]any{"action": "route", "outbound": id}}
 }
 
 // parseRule reads the rule at n of a PUT's rules; s.mu is held.
-func (s *Server) parseRule(n int, v any) (throne.RouteRule, *response) {
+func (s *Server) parseRule(n int, v any) (rebconnect.RouteRule, *response) {
 	obj, isObject := v.(map[string]any)
 	if !isObject {
-		return throne.RouteRule{}, badRequest("rules[%d] must be an object", n)
+		return rebconnect.RouteRule{}, badRequest("rules[%d] must be an object", n)
 	}
 	typ, _, bad := stringField(obj, "type")
 	if bad != nil {
-		return throne.RouteRule{}, bad
+		return rebconnect.RouteRule{}, bad
 	}
 	name, _, bad := stringField(obj, "name")
 	if bad != nil {
-		return throne.RouteRule{}, bad
+		return rebconnect.RouteRule{}, bad
 	}
 	disabled, bad := boolField(obj, "disabled", false)
 	if bad != nil {
-		return throne.RouteRule{}, bad
+		return rebconnect.RouteRule{}, bad
 	}
 	in, isObject := obj["attributes"].(map[string]any)
 	if obj["attributes"] != nil && !isObject {
-		return throne.RouteRule{}, badRequest("rules[%d].attributes must be an object", n)
+		return rebconnect.RouteRule{}, badRequest("rules[%d].attributes must be an object", n)
 	}
 	attrs := map[string]any{}
 	for _, k := range slices.Sorted(maps.Keys(in)) {
 		kind, known := attrKind(k)
 		if !known {
-			return throne.RouteRule{}, badRequest("rules[%d]: unknown attribute %s", n, k)
+			return rebconnect.RouteRule{}, badRequest("rules[%d]: unknown attribute %s", n, k)
 		}
 		val, problem := attrValue(kind, in[k])
 		if problem != "" {
-			return throne.RouteRule{}, badRequest("rules[%d]: %s: %s", n, k, problem)
+			return rebconnect.RouteRule{}, badRequest("rules[%d]: %s: %s", n, k, problem)
 		}
 		attrs[k] = val
 	}
 	switch {
-	case typ == throne.RuleCustom || typ == "":
-		rule := throne.RouteRule{Type: throne.RuleCustom, Name: name, Disabled: disabled, Attributes: map[string]any{}}
+	case typ == rebconnect.RuleCustom || typ == "":
+		rule := rebconnect.RouteRule{Type: rebconnect.RuleCustom, Name: name, Disabled: disabled, Attributes: map[string]any{}}
 		if rule.Name == "" {
 			rule.Name = fmt.Sprintf("rule_%d", n+1)
 		}
@@ -282,15 +282,15 @@ func (s *Server) parseRule(n int, v any) (throne.RouteRule, *response) {
 		}
 		rule.Attributes["action"] = action
 		if _, set := rule.Attributes["outbound"]; !set && usesOutbound(action) {
-			rule.Attributes["outbound"] = throne.OutboundDirect
+			rule.Attributes["outbound"] = rebconnect.OutboundDirect
 		} else if !usesOutbound(action) {
 			delete(rule.Attributes, "outbound")
 		}
 		return rule, nil
-	case typ == throne.RuleEndpoint:
+	case typ == rebconnect.RuleEndpoint:
 		id, set := attrs["outbound"].(int)
 		if !set {
-			return throne.RouteRule{}, badRequest("rules[%d]: an endpoint rule needs the outbound attribute, its profile", n)
+			return rebconnect.RouteRule{}, badRequest("rules[%d]: an endpoint rule needs the outbound attribute, its profile", n)
 		}
 		rule := s.endpointRule(id)
 		rule.Disabled = disabled
@@ -298,7 +298,7 @@ func (s *Server) parseRule(n int, v any) (throne.RouteRule, *response) {
 	}
 	rule, known := simpleRule(typ)
 	if !known {
-		return throne.RouteRule{}, badRequest("rules[%d]: unknown type %q", n, typ)
+		return rebconnect.RouteRule{}, badRequest("rules[%d]: unknown type %q", n, typ)
 	}
 	_, part, _ := simpleKindOf(typ)
 	if name != "" {
@@ -313,8 +313,8 @@ func (s *Server) parseRule(n int, v any) (throne.RouteRule, *response) {
 	return rule, nil
 }
 
-// simpleText returns the simple rules of k as Throne's window shows them.
-func simpleText(rules []throne.RouteRule, k simpleKind) string {
+// simpleText returns the simple rules of k as RebConnect's window shows them.
+func simpleText(rules []rebconnect.RouteRule, k simpleKind) string {
 	var b strings.Builder
 	for _, r := range rules {
 		rk, part, isSimple := simpleKindOf(r.Type)
@@ -331,8 +331,8 @@ func simpleText(rules []throne.RouteRule, k simpleKind) string {
 	return b.String()
 }
 
-// updateSimple replaces the simple rules of k with those of text, as Throne's window does.
-func updateSimple(rules []throne.RouteRule, k simpleKind, text string) ([]throne.RouteRule, []string) {
+// updateSimple replaces the simple rules of k with those of text, as RebConnect's window does.
+func updateSimple(rules []rebconnect.RouteRule, k simpleKind, text string) ([]rebconnect.RouteRule, []string) {
 	var problems []string
 	values := map[string]map[string][]string{} // by rule type, then attribute
 	for i, line := range strings.Split(text, "\n") {
@@ -370,7 +370,7 @@ func updateSimple(rules []throne.RouteRule, k simpleKind, text string) ([]throne
 			}
 		}
 	}
-	fill := func(r throne.RouteRule) throne.RouteRule {
+	fill := func(r rebconnect.RouteRule) rebconnect.RouteRule {
 		attrs := map[string]any{"action": r.Attributes["action"]}
 		if o, set := r.Attributes["outbound"]; set {
 			attrs["outbound"] = o
@@ -381,7 +381,7 @@ func updateSimple(rules []throne.RouteRule, k simpleKind, text string) ([]throne
 		r.Attributes = attrs
 		return r
 	}
-	out, seen := []throne.RouteRule{}, map[string]bool{}
+	out, seen := []rebconnect.RouteRule{}, map[string]bool{}
 	for _, r := range rules {
 		if rk, _, isSimple := simpleKindOf(r.Type); isSimple && rk.key == k.key {
 			seen[r.Type] = true
@@ -402,10 +402,10 @@ func updateSimple(rules []throne.RouteRule, k simpleKind, text string) ([]throne
 }
 
 // syncEndpoints keeps an endpoint rule for each endpoint and none for others; s.mu is held.
-func (s *Server) syncEndpoints(rules []throne.RouteRule, endpoints []int) []throne.RouteRule {
-	out, have := []throne.RouteRule{}, map[int]bool{}
+func (s *Server) syncEndpoints(rules []rebconnect.RouteRule, endpoints []int) []rebconnect.RouteRule {
+	out, have := []rebconnect.RouteRule{}, map[int]bool{}
 	for _, r := range rules {
-		if r.Type == throne.RuleEndpoint {
+		if r.Type == rebconnect.RuleEndpoint {
 			id, _ := r.Attributes["outbound"].(int)
 			if !slices.Contains(endpoints, id) || have[id] {
 				continue
@@ -422,8 +422,8 @@ func (s *Server) syncEndpoints(rules []throne.RouteRule, endpoints []int) []thro
 	return out
 }
 
-func cloneRules(rules []throne.RouteRule) []throne.RouteRule {
-	out := make([]throne.RouteRule, 0, len(rules))
+func cloneRules(rules []rebconnect.RouteRule) []rebconnect.RouteRule {
+	out := make([]rebconnect.RouteRule, 0, len(rules))
 	for _, r := range rules {
 		attrs := make(map[string]any, len(r.Attributes))
 		for k, v := range r.Attributes {
@@ -460,13 +460,13 @@ func intList(f map[string]any, name string) ([]int, bool, *response) {
 	return ids, true, nil
 }
 
-// globalDNS stands in for Throne's own DNS settings.
-func globalDNS() throne.RouteDNS {
-	return throne.RouteDNS{RemoteDNS: "https://8.8.8.8/dns-query", DirectDNS: "localhost", DNSFinalOut: "remote", EnableDNSRouting: true}
+// globalDNS stands in for RebConnect's own DNS settings.
+func globalDNS() rebconnect.RouteDNS {
+	return rebconnect.RouteDNS{RemoteDNS: "https://8.8.8.8/dns-query", DirectDNS: "localhost", DNSFinalOut: "remote", EnableDNSRouting: true}
 }
 
 // routeDNS lays the dns of a PUT over the stored settings, or the global ones.
-func routeDNS(v any, stored *throne.RouteDNS) (*throne.RouteDNS, *response) {
+func routeDNS(v any, stored *rebconnect.RouteDNS) (*rebconnect.RouteDNS, *response) {
 	obj, isObject := v.(map[string]any)
 	if !isObject {
 		return nil, badRequest("dns must be an object")
@@ -497,7 +497,7 @@ func routeDNS(v any, stored *throne.RouteDNS) (*throne.RouteDNS, *response) {
 	return &d, nil
 }
 
-func dnsProblem(d throne.RouteDNS) string {
+func dnsProblem(d rebconnect.RouteDNS) string {
 	switch {
 	case d.RemoteDNS == "":
 		return "Enter the remote DNS server"
@@ -511,7 +511,7 @@ func dnsProblem(d throne.RouteDNS) string {
 
 func (s *Server) validOutbound(id int) bool {
 	switch id {
-	case throne.OutboundProxy, throne.OutboundDirect, throne.OutboundBlock, throne.OutboundWarpBypass:
+	case rebconnect.OutboundProxy, rebconnect.OutboundDirect, rebconnect.OutboundBlock, rebconnect.OutboundWarpBypass:
 		return true
 	}
 	p := s.profiles[id]
@@ -520,8 +520,8 @@ func (s *Server) validOutbound(id int) bool {
 
 // editRoute applies the fields of a POST or PUT to copies of a routing profile, checks the
 // result and returns it, with its warnings; s.mu is held.
-func (s *Server) editRoute(rt throne.Route, d routeData, f map[string]any) (throne.Route, *routeData, []string, *response) {
-	fault := func(r *response) (throne.Route, *routeData, []string, *response) { return rt, nil, nil, r }
+func (s *Server) editRoute(rt rebconnect.Route, d routeData, f map[string]any) (rebconnect.Route, *routeData, []string, *response) {
+	fault := func(r *response) (rebconnect.Route, *routeData, []string, *response) { return rt, nil, nil, r }
 	name, hasName, bad := stringField(f, "name")
 	if bad != nil {
 		return fault(bad)
@@ -534,7 +534,7 @@ func (s *Server) editRoute(rt throne.Route, d routeData, f map[string]any) (thro
 	} else if present {
 		d.defaultOutbound = out
 	}
-	structured := d.kind != throne.RouteKindRaw
+	structured := d.kind != rebconnect.RouteKindRaw
 	if v := f["rules"]; v != nil {
 		list, isList := v.([]any)
 		switch {
@@ -543,7 +543,7 @@ func (s *Server) editRoute(rt throne.Route, d routeData, f map[string]any) (thro
 		case !isList:
 			return fault(badRequest("rules must be a list of rules"))
 		}
-		rules := []throne.RouteRule{}
+		rules := []rebconnect.RouteRule{}
 		for i, x := range list {
 			r, bad := s.parseRule(i, x)
 			if bad != nil {
@@ -617,7 +617,7 @@ func (s *Server) editRoute(rt throne.Route, d routeData, f map[string]any) (thro
 	if rt.Name == "" {
 		problems = append(problems, "Name: Enter a name")
 	}
-	if !slices.Contains([]int{throne.OutboundProxy, throne.OutboundDirect, throne.OutboundBlock, throne.OutboundWarpBypass}, d.defaultOutbound) {
+	if !slices.Contains([]int{rebconnect.OutboundProxy, rebconnect.OutboundDirect, rebconnect.OutboundBlock, rebconnect.OutboundWarpBypass}, d.defaultOutbound) {
 		problems = append(problems, "default_outbound: Use -1 (proxy), -2 (direct), -3 (block) or -5 (warp-bypass)")
 	}
 	for i, r := range d.rules {
@@ -632,16 +632,16 @@ func (s *Server) editRoute(rt throne.Route, d routeData, f map[string]any) (thro
 				problems = append(problems, fmt.Sprintf("%s: outbound: no profile %d can take traffic", label, id))
 			}
 		}
-		if r.Type == throne.RuleCustom && !slices.ContainsFunc(slices.Collect(maps.Keys(r.Attributes)), isMatch) {
+		if r.Type == rebconnect.RuleCustom && !slices.ContainsFunc(slices.Collect(maps.Keys(r.Attributes)), isMatch) {
 			warnings = append(warnings, label+": it has no condition, so it applies to every connection")
 		}
 	}
 	var raw map[string]any
-	if d.kind == throne.RouteKindRaw && (json.Unmarshal([]byte(d.raw), &raw) != nil || raw == nil) {
+	if d.kind == rebconnect.RouteKindRaw && (json.Unmarshal([]byte(d.raw), &raw) != nil || raw == nil) {
 		problems = append(problems, "Raw route: not a JSON object")
 	}
 	switch {
-	case d.kind == throne.RouteKindRemote && d.remoteURL == "":
+	case d.kind == rebconnect.RouteKindRemote && d.remoteURL == "":
 		problems = append(problems, "Remote URL: Enter the URL to download the rules from")
 	case d.remoteURL != "" && httpURL(d.remoteURL) != "":
 		problems = append(problems, "Remote URL: not an http or https URL")
@@ -671,26 +671,26 @@ func (s *Server) editRoute(rt throne.Route, d routeData, f map[string]any) (thro
 }
 
 func (s *Server) routeIndex(id int) int {
-	return slices.IndexFunc(s.routes, func(rt throne.Route) bool { return rt.ID == id })
+	return slices.IndexFunc(s.routes, func(rt rebconnect.Route) bool { return rt.ID == id })
 }
 
 // routeDetail returns a routing profile as GET /v1/routes/{id} does; s.mu is held.
-func (s *Server) routeDetail(rt throne.Route) throne.RouteDetail {
+func (s *Server) routeDetail(rt rebconnect.Route) rebconnect.RouteDetail {
 	v, d := s.routeView(rt), s.routeData[rt.ID]
 	dns := globalDNS()
 	if d.dns != nil {
 		dns = *d.dns
 	}
-	return throne.RouteDetail{ID: v.ID, Name: v.Name, Active: v.Active, InUse: v.InUse, SourceGroupID: v.SourceGroupID,
+	return rebconnect.RouteDetail{ID: v.ID, Name: v.Name, Active: v.Active, InUse: v.InUse, SourceGroupID: v.SourceGroupID,
 		Kind: d.kind, DefaultOutbound: d.defaultOutbound, Rules: cloneRules(d.rules),
-		Simple: throne.SimpleRules{Proxy: simpleText(d.rules, simpleKinds[0]), Direct: simpleText(d.rules, simpleKinds[1]),
+		Simple: rebconnect.SimpleRules{Proxy: simpleText(d.rules, simpleKinds[0]), Direct: simpleText(d.rules, simpleKinds[1]),
 			Block: simpleText(d.rules, simpleKinds[2]), WarpBypass: simpleText(d.rules, simpleKinds[3])},
 		RawRoute: d.raw, PreventModifications: d.prevent, RemoteURL: d.remoteURL, AutoUpdate: d.autoUpdate,
 		RemoteUpdatedAt: d.remoteUpdatedAt, Endpoints: append([]int{}, d.endpoints...),
 		InnerHopEndpoints: append([]int{}, d.innerHops...), CustomDNS: d.customDNS, DNS: &dns}
 }
 
-func (s *Server) routeChange(rt throne.Route, warnings []string) map[string]any {
+func (s *Server) routeChange(rt rebconnect.Route, warnings []string) map[string]any {
 	return map[string]any{"route": s.routeDetail(rt), "warnings": warnings, "restart_needed": s.restartNeeded}
 }
 
@@ -711,14 +711,14 @@ func (s *Server) getRoute(_ context.Context, r *request) *response {
 func (s *Server) postRoute(_ context.Context, r *request) *response {
 	kind, _, bad := stringField(r.fields, "kind")
 	if kind == "" {
-		kind = throne.RouteKindRules
+		kind = rebconnect.RouteKindRules
 	}
 	switch {
 	case bad != nil:
 		return bad
-	case kind == throne.RouteKindRemote:
-		return badRequest("A remote routing profile is made in Throne's window")
-	case kind != throne.RouteKindRules && kind != throne.RouteKindRaw:
+	case kind == rebconnect.RouteKindRemote:
+		return badRequest("A remote routing profile is made in RebConnect's window")
+	case kind != rebconnect.RouteKindRules && kind != rebconnect.RouteKindRaw:
 		return badRequest("kind must be rules or raw")
 	}
 	s.mu.Lock()
@@ -727,19 +727,19 @@ func (s *Server) postRoute(_ context.Context, r *request) *response {
 	for _, rt := range s.routes {
 		id = max(id, rt.ID+1)
 	}
-	d := routeData{kind: kind, defaultOutbound: throne.OutboundProxy, rules: []throne.RouteRule{}}
-	if kind == throne.RouteKindRules {
-		d.rules = []throne.RouteRule{dnsHijack()}
+	d := routeData{kind: kind, defaultOutbound: rebconnect.OutboundProxy, rules: []rebconnect.RouteRule{}}
+	if kind == rebconnect.RouteKindRules {
+		d.rules = []rebconnect.RouteRule{dnsHijack()}
 	} else {
 		d.raw = `{"final":-1,"rules":[{"domain_suffix":[".example.com"],"outbound":-2}]}`
 	}
-	rt, nd, warnings, resp := s.editRoute(throne.Route{ID: id, SourceGroupID: -1}, d, r.fields)
+	rt, nd, warnings, resp := s.editRoute(rebconnect.Route{ID: id, SourceGroupID: -1}, d, r.fields)
 	if resp != nil {
 		return resp
 	}
 	s.routes, s.routeData[id] = append(slices.Clone(s.routes), rt), nd
 	s.logf("[Routing] Added the routing profile %s", rt.Name)
-	s.bump(throne.TopicStatus)
+	s.bump(rebconnect.TopicStatus)
 	return &response{status: 201, body: s.routeChange(rt, warnings)}
 }
 
@@ -762,7 +762,7 @@ func (s *Server) putRoute(_ context.Context, r *request) *response {
 	if s.state == "running" && s.routeInUse() == rt.ID {
 		s.restartNeeded = true
 	}
-	s.bump(throne.TopicStatus)
+	s.bump(rebconnect.TopicStatus)
 	return ok(s.routeChange(rt, warnings))
 }
 
@@ -775,7 +775,7 @@ func (s *Server) deleteRoute(_ context.Context, r *request) *response {
 	case i < 0:
 		return notFound("No routing profile %d", id)
 	case len(s.routes) == 1:
-		return fail(409, "last_route", "Throne keeps at least one routing profile")
+		return fail(409, "last_route", "RebConnect keeps at least one routing profile")
 	case s.change != nil:
 		return busy("A profile is starting or stopping")
 	}
@@ -796,15 +796,15 @@ func (s *Server) deleteRoute(_ context.Context, r *request) *response {
 	}
 	s.restartNeeded = s.restartNeeded || inUse
 	s.logf("[Routing] Deleted the routing profile %s", rt.Name)
-	s.bump(throne.TopicStatus, throne.TopicGroups)
+	s.bump(rebconnect.TopicStatus, rebconnect.TopicGroups)
 	return ok(map[string]any{"deleted": id, "restart_needed": s.restartNeeded})
 }
 
 // seedRoutes makes up the rules of the routing profiles the fake starts with, and adds a
 // remote one; vpn is an OpenVPN profile. s.mu is held.
 func (s *Server) seedRoutes(vpn int) {
-	lan := throne.RouteRule{Type: throne.RuleCustom, Name: "LAN direct",
-		Attributes: map[string]any{"ip_is_private": true, "action": "route", "outbound": throne.OutboundDirect}}
+	lan := rebconnect.RouteRule{Type: rebconnect.RuleCustom, Name: "LAN direct",
+		Attributes: map[string]any{"ip_is_private": true, "action": "route", "outbound": rebconnect.OutboundDirect}}
 	proxied, _ := simpleRule("simple_address_proxy")
 	proxied.Attributes["domain_suffix"] = []string{"example.com", "youtube.com"}
 	games, _ := simpleRule("simple_process_name_bypass")
@@ -812,27 +812,27 @@ func (s *Server) seedRoutes(vpn int) {
 	ads, _ := simpleRule("simple_address_block")
 	ads.Attributes["domain_suffix"] = []string{"doubleclick.net"}
 	raw, _ := json.MarshalIndent(map[string]any{
-		"rules": []any{map[string]any{"rule_set": []string{"geoip-ir", "geosite-ir"}, "outbound": throne.OutboundDirect}},
-		"final": throne.OutboundProxy,
+		"rules": []any{map[string]any{"rule_set": []string{"geoip-ir", "geosite-ir"}, "outbound": rebconnect.OutboundDirect}},
+		"final": rebconnect.OutboundProxy,
 	}, "", "  ")
-	s.routes = append(s.routes, throne.Route{ID: 4, Name: "Community rules", SourceGroupID: -1})
+	s.routes = append(s.routes, rebconnect.Route{ID: 4, Name: "Community rules", SourceGroupID: -1})
 	s.routeData = map[int]*routeData{
-		0: {kind: throne.RouteKindRules, defaultOutbound: throne.OutboundProxy, rules: []throne.RouteRule{dnsHijack(), lan, proxied, games}},
-		1: {kind: throne.RouteKindRules, defaultOutbound: throne.OutboundProxy, endpoints: []int{vpn}, rules: []throne.RouteRule{
+		0: {kind: rebconnect.RouteKindRules, defaultOutbound: rebconnect.OutboundProxy, rules: []rebconnect.RouteRule{dnsHijack(), lan, proxied, games}},
+		1: {kind: rebconnect.RouteKindRules, defaultOutbound: rebconnect.OutboundProxy, endpoints: []int{vpn}, rules: []rebconnect.RouteRule{
 			dnsHijack(), lan,
-			{Type: throne.RuleCustom, Name: "China direct", Attributes: map[string]any{"rule_set": []string{"geosite-cn", "geoip-cn"},
-				"action": "route", "outbound": throne.OutboundDirect}},
-			{Type: throne.RuleCustom, Name: "Block ads", Attributes: map[string]any{"rule_set": []string{"geosite-category-ads-all"},
+			{Type: rebconnect.RuleCustom, Name: "China direct", Attributes: map[string]any{"rule_set": []string{"geosite-cn", "geoip-cn"},
+				"action": "route", "outbound": rebconnect.OutboundDirect}},
+			{Type: rebconnect.RuleCustom, Name: "Block ads", Attributes: map[string]any{"rule_set": []string{"geosite-category-ads-all"},
 				"action": "reject", "method": "drop"}},
 			ads, s.endpointRule(vpn),
 		}},
-		2: {kind: throne.RouteKindRules, defaultOutbound: throne.OutboundProxy, rules: []throne.RouteRule{dnsHijack()}, customDNS: true,
-			dns: &throne.RouteDNS{RemoteDNS: "https://1.1.1.1/dns-query", DirectDNS: "localhost", DNSFinalOut: "remote", EnableDNSRouting: true}},
-		3: {kind: throne.RouteKindRaw, defaultOutbound: throne.OutboundProxy, rules: []throne.RouteRule{}, raw: string(raw)},
-		4: {kind: throne.RouteKindRemote, defaultOutbound: throne.OutboundProxy, autoUpdate: true,
-			remoteURL: "https://raw.githubusercontent.com/example/throne-rules/main/route.json", remoteUpdatedAt: time.Now().Unix() - 2*86400,
-			rules: []throne.RouteRule{dnsHijack(), {Type: throne.RuleCustom, Name: "Telegram via proxy", Attributes: map[string]any{
+		2: {kind: rebconnect.RouteKindRules, defaultOutbound: rebconnect.OutboundProxy, rules: []rebconnect.RouteRule{dnsHijack()}, customDNS: true,
+			dns: &rebconnect.RouteDNS{RemoteDNS: "https://1.1.1.1/dns-query", DirectDNS: "localhost", DNSFinalOut: "remote", EnableDNSRouting: true}},
+		3: {kind: rebconnect.RouteKindRaw, defaultOutbound: rebconnect.OutboundProxy, rules: []rebconnect.RouteRule{}, raw: string(raw)},
+		4: {kind: rebconnect.RouteKindRemote, defaultOutbound: rebconnect.OutboundProxy, autoUpdate: true,
+			remoteURL: "https://raw.githubusercontent.com/example/rebconnect-rules/main/route.json", remoteUpdatedAt: time.Now().Unix() - 2*86400,
+			rules: []rebconnect.RouteRule{dnsHijack(), {Type: rebconnect.RuleCustom, Name: "Telegram via proxy", Attributes: map[string]any{
 				"domain_suffix": []string{"t.me", "telegram.org"}, "ip_cidr": []string{"91.108.4.0/22", "149.154.160.0/20"},
-				"action": "route", "outbound": throne.OutboundProxy}}}},
+				"action": "route", "outbound": rebconnect.OutboundProxy}}}},
 	}
 }

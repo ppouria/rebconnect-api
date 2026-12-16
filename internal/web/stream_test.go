@@ -17,15 +17,15 @@ import (
 	"testing"
 	"time"
 
-	throne "github.com/throneproj/Throne-api"
+	rebconnect "github.com/ppouria/rebconnect-api"
 )
 
-// scripted is a Throne whose answers the test gives one call at a time.
+// scripted is a RebConnect whose answers the test gives one call at a time.
 type scripted struct {
-	Throne
-	events chan *call[throne.EventsQuery, *throne.Events]
-	logs   chan *call[throne.LogQuery, *throne.Logs]
-	sends  chan *call[string, *throne.Response]
+	RebConnect
+	events chan *call[rebconnect.EventsQuery, *rebconnect.Events]
+	logs   chan *call[rebconnect.LogQuery, *rebconnect.Logs]
+	sends  chan *call[string, *rebconnect.Response]
 }
 
 type call[Q, R any] struct {
@@ -41,9 +41,9 @@ type result[R any] struct {
 
 func newScripted() *scripted {
 	return &scripted{
-		events: make(chan *call[throne.EventsQuery, *throne.Events]),
-		logs:   make(chan *call[throne.LogQuery, *throne.Logs]),
-		sends:  make(chan *call[string, *throne.Response]),
+		events: make(chan *call[rebconnect.EventsQuery, *rebconnect.Events]),
+		logs:   make(chan *call[rebconnect.LogQuery, *rebconnect.Logs]),
+		sends:  make(chan *call[string, *rebconnect.Response]),
 	}
 }
 
@@ -63,15 +63,15 @@ func ask[Q, R any](ctx context.Context, ch chan *call[Q, R], q Q) (R, error) {
 	}
 }
 
-func (f *scripted) Events(ctx context.Context, q throne.EventsQuery) (*throne.Events, error) {
+func (f *scripted) Events(ctx context.Context, q rebconnect.EventsQuery) (*rebconnect.Events, error) {
 	return ask(ctx, f.events, q)
 }
 
-func (f *scripted) Logs(ctx context.Context, q throne.LogQuery) (*throne.Logs, error) {
+func (f *scripted) Logs(ctx context.Context, q rebconnect.LogQuery) (*rebconnect.Logs, error) {
 	return ask(ctx, f.logs, q)
 }
 
-func (f *scripted) Send(ctx context.Context, method, path string, _ map[string]string, _ any) (*throne.Response, error) {
+func (f *scripted) Send(ctx context.Context, method, path string, _ map[string]string, _ any) (*rebconnect.Response, error) {
 	return ask(ctx, f.sends, method+" "+path)
 }
 
@@ -82,7 +82,7 @@ func next[Q, R any](t *testing.T, ch chan *call[Q, R]) *call[Q, R] {
 	case c := <-ch:
 		return c
 	case <-time.After(5 * time.Second):
-		t.Fatal("no call to Throne")
+		t.Fatal("no call to RebConnect")
 		return nil
 	}
 }
@@ -172,7 +172,7 @@ const everyTopic = `{"changes":["status","groups","profiles","tests","settings"]
 
 func TestEventsHub(t *testing.T) {
 	f := newScripted()
-	g := newGateway(t, func(c *Config) { c.Throne = f })
+	g := newGateway(t, func(c *Config) { c.RebConnect = f })
 	b := g.login()
 	if resp, _ := g.browser().do("GET", "/api/events", "", nil); resp.StatusCode != 401 {
 		t.Fatalf("events without a session: %d", resp.StatusCode)
@@ -180,30 +180,30 @@ func TestEventsHub(t *testing.T) {
 	st := b.stream("/api/events")
 	st.expect("changes", everyTopic)
 	c := next(t, f.events)
-	if c.q != (throne.EventsQuery{Wait: time.Second}) {
+	if c.q != (rebconnect.EventsQuery{Wait: time.Second}) {
 		t.Errorf("first query %+v", c.q)
 	}
-	c.answer(&throne.Events{Instance: "a", Cursor: 5, Changes: allTopics}, nil)
+	c.answer(&rebconnect.Events{Instance: "a", Cursor: 5, Changes: allTopics}, nil)
 	c = next(t, f.events)
-	if c.q != (throne.EventsQuery{Instance: "a", After: 5, Wait: time.Second}) {
+	if c.q != (rebconnect.EventsQuery{Instance: "a", After: 5, Wait: time.Second}) {
 		t.Errorf("second query %+v", c.q)
 	}
 	st.expectQuiet()
-	c.answer(&throne.Events{Instance: "a", Cursor: 6, Changes: []string{"profiles", "tests"}}, nil)
+	c.answer(&rebconnect.Events{Instance: "a", Cursor: 6, Changes: []string{"profiles", "tests"}}, nil)
 	st.expect("changes", `{"changes":["profiles","tests"]}`)
 
 	st2 := b.stream("/api/events")
 	st2.expect("changes", everyTopic)
-	refused := errorString("throne: dial tcp 127.0.0.1:9: connect: connection refused")
+	refused := errorString("rebconnect: dial tcp 127.0.0.1:9: connect: connection refused")
 	c = next(t, f.events)
 	c.answer(nil, refused)
-	down := `{"reachable":false,"code":"throne_unreachable","message":"Throne at ` + g.s.cfg.ThroneAddr +
+	down := `{"reachable":false,"code":"rebconnect_unreachable","message":"RebConnect at ` + g.s.cfg.RebConnectAddr +
 		` is not reachable: dial tcp 127.0.0.1:9: connect: connection refused"}`
-	st.expect("throne", down)
-	st2.expect("throne", down)
+	st.expect("rebconnect", down)
+	st2.expect("rebconnect", down)
 	st3 := b.stream("/api/events")
 	st3.expect("changes", everyTopic)
-	st3.expect("throne", down)
+	st3.expect("rebconnect", down)
 	c = next(t, f.events)
 	if c.q.Instance != "" {
 		t.Errorf("query after a failure %+v", c.q)
@@ -211,30 +211,30 @@ func TestEventsHub(t *testing.T) {
 	c.answer(nil, refused)
 	c = next(t, f.events)
 	st.expectQuiet()
-	c.answer(&throne.Events{Instance: "b", Cursor: 1, Changes: allTopics}, nil)
+	c.answer(&rebconnect.Events{Instance: "b", Cursor: 1, Changes: allTopics}, nil)
 	for _, s := range []*sse{st, st2, st3} {
-		s.expect("throne", `{"reachable":true}`)
+		s.expect("rebconnect", `{"reachable":true}`)
 		s.expect("changes", everyTopic)
 	}
 	st3.cancel()
 
 	c = next(t, f.events)
-	c.answer(nil, &throne.APIError{Status: 404, Code: "not_found", Message: "Unknown path"})
+	c.answer(nil, &rebconnect.APIError{Status: 404, Code: "not_found", Message: "Unknown path"})
 	s := next(t, f.sends)
 	if s.q != "GET /v1/status" {
 		t.Fatalf("legacy poll %s", s.q)
 	}
-	s.answer(&throne.Response{Status: 200, Body: json.RawMessage(`{"state":"idle"}`)}, nil)
-	next(t, f.sends).answer(&throne.Response{Status: 200, Body: json.RawMessage(`{"state":"idle"}`)}, nil)
+	s.answer(&rebconnect.Response{Status: 200, Body: json.RawMessage(`{"state":"idle"}`)}, nil)
+	next(t, f.sends).answer(&rebconnect.Response{Status: 200, Body: json.RawMessage(`{"state":"idle"}`)}, nil)
 	st.expectQuiet()
-	next(t, f.sends).answer(&throne.Response{Status: 200, Body: json.RawMessage(`{"state":"running"}`)}, nil)
+	next(t, f.sends).answer(&rebconnect.Response{Status: 200, Body: json.RawMessage(`{"state":"running"}`)}, nil)
 	st.expect("changes", `{"changes":["status"]}`)
 	st2.expect("changes", `{"changes":["status"]}`)
-	next(t, f.sends).answer(nil, &throne.APIError{Status: 503, Code: "restarting", Message: "Throne restarts"})
-	st.expect("throne", `{"reachable":false,"code":"restarting","message":"Throne restarts"}`)
+	next(t, f.sends).answer(nil, &rebconnect.APIError{Status: 503, Code: "restarting", Message: "RebConnect restarts"})
+	st.expect("rebconnect", `{"reachable":false,"code":"restarting","message":"RebConnect restarts"}`)
 	c = next(t, f.events)
-	c.answer(&throne.Events{Instance: "c", Cursor: 0, Changes: allTopics}, nil)
-	st.expect("throne", `{"reachable":true}`)
+	c.answer(&rebconnect.Events{Instance: "c", Cursor: 0, Changes: allTopics}, nil)
+	st.expect("rebconnect", `{"reachable":true}`)
 	st.expect("changes", everyTopic)
 
 	c = next(t, f.events)
@@ -243,7 +243,7 @@ func TestEventsHub(t *testing.T) {
 	select {
 	case <-c.ctx.Done():
 	case <-time.After(5 * time.Second):
-		t.Fatal("the hub follows Throne without streams")
+		t.Fatal("the hub follows RebConnect without streams")
 	}
 
 	st4 := b.stream("/api/events")
@@ -257,18 +257,18 @@ func TestEventsHub(t *testing.T) {
 
 func TestEventsLegacyRefresh(t *testing.T) {
 	f := newScripted()
-	g := newGateway(t, func(c *Config) { c.Throne = f })
+	g := newGateway(t, func(c *Config) { c.RebConnect = f })
 	g.s.t.fullRefresh = 50 * time.Millisecond
 	st := g.login().stream("/api/events")
 	st.expect("changes", everyTopic)
-	next(t, f.events).answer(nil, &throne.APIError{Status: 404, Code: "not_found"})
+	next(t, f.events).answer(nil, &rebconnect.APIError{Status: 404, Code: "not_found"})
 	done := make(chan struct{})
 	defer close(done)
 	go func() {
 		for {
 			select {
 			case c := <-f.sends:
-				c.answer(&throne.Response{Status: 200, Body: json.RawMessage(`{}`)}, nil)
+				c.answer(&rebconnect.Response{Status: 200, Body: json.RawMessage(`{}`)}, nil)
 			case <-done:
 				return
 			}
@@ -277,24 +277,24 @@ func TestEventsLegacyRefresh(t *testing.T) {
 	st.expect("changes", everyTopic)
 }
 
-func line(seq int64, text string) throne.LogLine {
-	return throne.LogLine{Seq: seq, Time: 1760000000 + seq, Text: text}
+func line(seq int64, text string) rebconnect.LogLine {
+	return rebconnect.LogLine{Seq: seq, Time: 1760000000 + seq, Text: text}
 }
 
 func TestLogsStream(t *testing.T) {
 	f := newScripted()
-	g := newGateway(t, func(c *Config) { c.Throne = f })
+	g := newGateway(t, func(c *Config) { c.RebConnect = f })
 	b := g.login()
 	st := b.stream("/api/logs")
 	c := next(t, f.logs)
-	if c.q != (throne.LogQuery{Limit: 500}) {
+	if c.q != (rebconnect.LogQuery{Limit: 500}) {
 		t.Errorf("backlog query %+v", c.q)
 	}
-	c.answer(&throne.Logs{Instance: "a", Cursor: 2, Lines: []throne.LogLine{line(1, "one"), line(2, "two")}}, nil)
+	c.answer(&rebconnect.Logs{Instance: "a", Cursor: 2, Lines: []rebconnect.LogLine{line(1, "one"), line(2, "two")}}, nil)
 	backlog := `{"lines":[{"seq":1,"time":1760000001,"text":"one"},{"seq":2,"time":1760000002,"text":"two"}],"dropped":0}`
 	st.expect("lines", backlog)
 	c = next(t, f.logs)
-	if c.q != (throne.LogQuery{Instance: "a", After: 2, Limit: 500, Wait: time.Second}) {
+	if c.q != (rebconnect.LogQuery{Instance: "a", After: 2, Limit: 500, Wait: time.Second}) {
 		t.Errorf("follow query %+v", c.q)
 	}
 	st2 := b.stream("/api/logs")
@@ -304,7 +304,7 @@ func TestLogsStream(t *testing.T) {
 		t.Fatalf("a second stream made another call: %+v", extra.q)
 	case <-time.After(50 * time.Millisecond):
 	}
-	c.answer(&throne.Logs{Instance: "a", Cursor: 7, More: true, Dropped: 4, Lines: []throne.LogLine{line(7, "seven")}}, nil)
+	c.answer(&rebconnect.Logs{Instance: "a", Cursor: 7, More: true, Dropped: 4, Lines: []rebconnect.LogLine{line(7, "seven")}}, nil)
 	for _, s := range []*sse{st, st2} {
 		s.expect("lines", `{"lines":[{"seq":7,"time":1760000007,"text":"seven"}],"dropped":4}`)
 	}
@@ -312,46 +312,46 @@ func TestLogsStream(t *testing.T) {
 	if c.q.Wait != 0 || c.q.After != 7 {
 		t.Errorf("query after a cut page %+v", c.q)
 	}
-	c.answer(&throne.Logs{Instance: "a", Cursor: 7}, nil)
+	c.answer(&rebconnect.Logs{Instance: "a", Cursor: 7}, nil)
 	c = next(t, f.logs)
 	st.expectQuiet()
-	c.answer(&throne.Logs{Instance: "b", Cursor: 1, Lines: []throne.LogLine{line(1, "fresh")}}, nil)
+	c.answer(&rebconnect.Logs{Instance: "b", Cursor: 1, Lines: []rebconnect.LogLine{line(1, "fresh")}}, nil)
 	for _, s := range []*sse{st, st2} {
 		s.expect("reset", `{}`)
 		s.expect("lines", `{"lines":[{"seq":1,"time":1760000001,"text":"fresh"}],"dropped":0}`)
 	}
-	next(t, f.logs).answer(nil, errorString("throne: connection lost: EOF"))
-	down := `{"reachable":false,"code":"throne_unreachable","message":"Throne at ` + g.s.cfg.ThroneAddr +
+	next(t, f.logs).answer(nil, errorString("rebconnect: connection lost: EOF"))
+	down := `{"reachable":false,"code":"rebconnect_unreachable","message":"RebConnect at ` + g.s.cfg.RebConnectAddr +
 		` is not reachable: connection lost: EOF"}`
-	st.expect("throne", down)
-	st2.expect("throne", down)
+	st.expect("rebconnect", down)
+	st2.expect("rebconnect", down)
 	st3 := b.stream("/api/logs")
 	st3.expect("lines", `{"lines":[{"seq":1,"time":1760000001,"text":"fresh"}],"dropped":0}`)
-	st3.expect("throne", down)
+	st3.expect("rebconnect", down)
 	st3.cancel()
 	c = next(t, f.logs)
 	if c.q.Instance != "b" || c.q.After != 1 {
 		t.Errorf("query after a failure %+v", c.q)
 	}
-	c.answer(&throne.Logs{Instance: "b", Cursor: 1}, nil)
-	st.expect("throne", `{"reachable":true}`)
-	next(t, f.logs).answer(nil, &throne.APIError{Status: 503, Code: "restarting", Message: "Throne restarts"})
-	st.expect("throne", `{"reachable":false,"code":"restarting","message":"Throne restarts"}`)
-	next(t, f.logs).answer(nil, &throne.APIError{Status: 403, Code: "forbidden", Message: "Admin requests are refused"})
+	c.answer(&rebconnect.Logs{Instance: "b", Cursor: 1}, nil)
+	st.expect("rebconnect", `{"reachable":true}`)
+	next(t, f.logs).answer(nil, &rebconnect.APIError{Status: 503, Code: "restarting", Message: "RebConnect restarts"})
+	st.expect("rebconnect", `{"reachable":false,"code":"restarting","message":"RebConnect restarts"}`)
+	next(t, f.logs).answer(nil, &rebconnect.APIError{Status: 403, Code: "forbidden", Message: "Admin requests are refused"})
 	for _, s := range []*sse{st, st2} {
 		if s == st2 {
-			s.expect("throne", `{"reachable":true}`)
-			s.expect("throne", "")
+			s.expect("rebconnect", `{"reachable":true}`)
+			s.expect("rebconnect", "")
 		}
 		s.expect("error", `{"code":"forbidden","message":"Admin requests are refused"}`)
 		s.expectEnd()
 	}
 
 	st4 := b.stream("/api/logs")
-	if c := next(t, f.logs); c.q != (throne.LogQuery{Limit: 500}) {
+	if c := next(t, f.logs); c.q != (rebconnect.LogQuery{Limit: 500}) {
 		t.Errorf("a new follower starts at %+v", c.q)
 	} else {
-		c.answer(nil, &throne.APIError{Status: 404, Code: "not_found", Message: "Unknown path"})
+		c.answer(nil, &rebconnect.APIError{Status: 404, Code: "not_found", Message: "Unknown path"})
 	}
 	st4.expect("error", `{"code":"not_found","message":"Unknown path"}`)
 	st4.expectEnd()
@@ -359,7 +359,7 @@ func TestLogsStream(t *testing.T) {
 
 func TestLogQueueMerges(t *testing.T) {
 	sub := &logSub{wake: make(chan struct{}, 1)}
-	many := make([]throne.LogLine, 400)
+	many := make([]rebconnect.LogLine, 400)
 	for i := range many {
 		many[i] = line(int64(i+1), "x")
 	}
@@ -381,7 +381,7 @@ func TestLogQueueMerges(t *testing.T) {
 
 func TestStreamEndsWithSession(t *testing.T) {
 	f := newScripted()
-	g := newGateway(t, func(c *Config) { c.Throne = f })
+	g := newGateway(t, func(c *Config) { c.RebConnect = f })
 	g.s.t.ping = 20 * time.Millisecond
 	st := g.login().stream("/api/events")
 	st.expect("changes", everyTopic)
@@ -395,7 +395,7 @@ func TestStreamEndsWithSession(t *testing.T) {
 func TestServeTLS(t *testing.T) {
 	f := newScripted()
 	dir := t.TempDir()
-	cfg := Config{Throne: f, ThroneAddr: "127.0.0.1:9095", Listen: "127.0.0.1:0", StateDir: dir, TLS: true}
+	cfg := Config{RebConnect: f, RebConnectAddr: "127.0.0.1:9095", Listen: "127.0.0.1:0", StateDir: dir, TLS: true}
 	s, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -428,7 +428,7 @@ func TestServeTLS(t *testing.T) {
 	}
 	resp.Body.Close()
 	leaf := resp.TLS.PeerCertificates[0]
-	if fingerprint(leaf.Raw) != s.Fingerprint() || leaf.Subject.CommonName != "Throne web UI" || resp.ProtoMajor != 2 {
+	if fingerprint(leaf.Raw) != s.Fingerprint() || leaf.Subject.CommonName != "RebConnect web UI" || resp.ProtoMajor != 2 {
 		t.Errorf("certificate %s for %v, %s", leaf.Subject, leaf.DNSNames, resp.Proto)
 	}
 	if err := leaf.VerifyHostname("localhost"); err != nil {

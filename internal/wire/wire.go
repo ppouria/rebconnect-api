@@ -1,4 +1,4 @@
-// Package wire implements version 1 of the Throne API wire protocol (spec/protocol.md):
+// Package wire implements version 1 of the RebConnect API wire protocol (spec/protocol.md):
 // the handshake, the key derivation and the encrypted frames, in both roles.
 package wire
 
@@ -30,8 +30,8 @@ const (
 	MaxServerLength = 64 << 20
 
 	headerSize = 4
-	labelC2S   = "throne-api/1 c2s"
-	labelS2C   = "throne-api/1 s2c"
+	labelC2S   = "rebconnect-api/1 c2s"
+	labelS2C   = "rebconnect-api/1 s2c"
 )
 
 var (

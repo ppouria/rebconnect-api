@@ -1,4 +1,4 @@
-package throne_test
+package rebconnect_test
 
 import (
 	"bytes"
@@ -17,9 +17,9 @@ import (
 	"testing"
 	"time"
 
-	throne "github.com/throneproj/Throne-api"
-	"github.com/throneproj/Throne-api/internal/rawbody"
-	"github.com/throneproj/Throne-api/internal/testserver"
+	rebconnect "github.com/ppouria/rebconnect-api"
+	"github.com/ppouria/rebconnect-api/internal/rawbody"
+	"github.com/ppouria/rebconnect-api/internal/testserver"
 )
 
 func TestStatusDegraded(t *testing.T) {
@@ -31,7 +31,7 @@ func TestStatusDegraded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.Degraded != throne.DegradedKillSwitchFailed || !st.RestartNeeded || !st.Capabilities.Headless {
+	if st.Degraded != rebconnect.DegradedKillSwitchFailed || !st.RestartNeeded || !st.Capabilities.Headless {
 		t.Fatalf("Status = %+v", st)
 	}
 }
@@ -48,36 +48,36 @@ func TestAdminRequests(t *testing.T) {
 		body   string
 	}{
 		{"import text", func(ctx context.Context) error {
-			_, err := c.Import(ctx, throne.ImportSource{Text: "vless://a\nss://b", Group: &zero})
+			_, err := c.Import(ctx, rebconnect.ImportSource{Text: "vless://a\nss://b", Group: &zero})
 			return err
 		}, "POST", "/v1/import", `{"as":"profiles","text":"vless://a\nss://b","group":0}`},
 		{"import url", func(ctx context.Context) error {
-			_, err := c.Import(ctx, throne.ImportSource{URL: "https://example.com/list.txt"}, throne.NoWait())
+			_, err := c.Import(ctx, rebconnect.ImportSource{URL: "https://example.com/list.txt"}, rebconnect.NoWait())
 			return err
 		}, "POST", "/v1/import", `{"as":"url","url":"https://example.com/list.txt","wait":false}`},
-		{"add group", func(ctx context.Context) error { _, err := c.AddGroup(ctx, throne.NewGroup{Name: "Mine"}); return err },
+		{"add group", func(ctx context.Context) error { _, err := c.AddGroup(ctx, rebconnect.NewGroup{Name: "Mine"}); return err },
 			"POST", "/v1/groups", `{"name":"Mine"}`},
 		{"add subscription", func(ctx context.Context) error {
-			_, err := c.AddGroup(ctx, throne.NewGroup{Name: "Provider", URL: "https://sub.example/x", SkipAutoUpdate: true, SkipUpdate: true})
+			_, err := c.AddGroup(ctx, rebconnect.NewGroup{Name: "Provider", URL: "https://sub.example/x", SkipAutoUpdate: true, SkipUpdate: true})
 			return err
 		}, "POST", "/v1/groups", `{"name":"Provider","url":"https://sub.example/x","auto_update":false,"update":false}`},
 		{"add subscription with routing", func(ctx context.Context) error {
 			route := 0
-			_, err := c.AddGroup(ctx, throne.NewGroup{Name: "Provider", URL: "https://sub.example/x", RouteID: &route, ImportRoute: true})
+			_, err := c.AddGroup(ctx, rebconnect.NewGroup{Name: "Provider", URL: "https://sub.example/x", RouteID: &route, ImportRoute: true})
 			return err
 		}, "POST", "/v1/groups", `{"name":"Provider","url":"https://sub.example/x","route_id":0,"import_route":true}`},
 		{"update group 0", func(ctx context.Context) error { _, err := c.UpdateGroup(ctx, 0); return err },
 			"POST", "/v1/groups/0/update", ""},
-		{"update groups", func(ctx context.Context) error { _, err := c.UpdateGroups(ctx, throne.NoWait()); return err },
+		{"update groups", func(ctx context.Context) error { _, err := c.UpdateGroups(ctx, rebconnect.NoWait()); return err },
 			"POST", "/v1/groups/update", `{"wait":false}`},
 		{"delete group", func(ctx context.Context) error { _, err := c.DeleteGroup(ctx, 3); return err },
 			"DELETE", "/v1/groups/3", ""},
 		{"delete profiles by id", func(ctx context.Context) error {
-			_, err := c.DeleteProfiles(ctx, throne.SelectProfiles(0, 7))
+			_, err := c.DeleteProfiles(ctx, rebconnect.SelectProfiles(0, 7))
 			return err
 		}, "DELETE", "/v1/profiles", `{"profiles":[0,7]}`},
 		{"delete profiles of a group", func(ctx context.Context) error {
-			_, err := c.DeleteProfiles(ctx, throne.SelectGroup(0, "DE"), throne.NoWait())
+			_, err := c.DeleteProfiles(ctx, rebconnect.SelectGroup(0, "DE"), rebconnect.NoWait())
 			return err
 		}, "DELETE", "/v1/profiles", `{"group":0,"name":"DE","wait":false}`},
 		{"settings", func(ctx context.Context) error { _, err := c.Settings(ctx); return err },
@@ -95,7 +95,7 @@ func TestAdminRequests(t *testing.T) {
 		{"update geo assets", func(ctx context.Context) error { _, err := c.UpdateGeoAssets(ctx, nil); return err },
 			"POST", "/v1/geo-assets/update", ""},
 		{"update missing geoip", func(ctx context.Context) error {
-			_, err := c.UpdateGeoAssets(ctx, []string{"geoip"}, throne.OnlyMissing())
+			_, err := c.UpdateGeoAssets(ctx, []string{"geoip"}, rebconnect.OnlyMissing())
 			return err
 		}, "POST", "/v1/geo-assets/update", `{"files":["geoip"],"only_missing":true}`},
 		{"restart", func(ctx context.Context) error { _, err := c.Restart(ctx); return err },
@@ -105,7 +105,7 @@ func TestAdminRequests(t *testing.T) {
 		{"apply restore", func(ctx context.Context) error { _, err := c.ApplyRestore(ctx, 2, nil); return err },
 			"POST", "/v1/restores/2/apply", ""},
 		{"apply restore parts", func(ctx context.Context) error {
-			_, err := c.ApplyRestore(ctx, 2, []string{throne.PartProfiles, throne.PartIPLists}, throne.NoWait())
+			_, err := c.ApplyRestore(ctx, 2, []string{rebconnect.PartProfiles, rebconnect.PartIPLists}, rebconnect.NoWait())
 			return err
 		}, "POST", "/v1/restores/2/apply", `{"parts":["profiles","ip_lists"],"wait":false}`},
 		{"restore status", func(ctx context.Context) error { _, err := c.RestoreStatus(ctx, 2); return err },
@@ -126,7 +126,7 @@ func TestAdminRequests(t *testing.T) {
 	}
 
 	n := len(rec.requests())
-	if _, err := c.Import(t.Context(), throne.ImportSource{Text: "vless://a", URL: "https://x"}); err == nil {
+	if _, err := c.Import(t.Context(), rebconnect.ImportSource{Text: "vless://a", URL: "https://x"}); err == nil {
 		t.Error("Import accepted both Text and URL")
 	}
 	if len(rec.requests()) != n {
@@ -137,40 +137,40 @@ func TestAdminRequests(t *testing.T) {
 func TestAdminWaitFields(t *testing.T) {
 	rec := &recorder{answer: always(testserver.OK(json.RawMessage(`{}`)))}
 	c, _ := serve(t, rec.handle)
-	waits := map[string]func(ctx context.Context, opts ...throne.Option) error{
-		"import": func(ctx context.Context, opts ...throne.Option) error {
-			_, err := c.Import(ctx, throne.ImportSource{Text: "vless://a"}, opts...)
+	waits := map[string]func(ctx context.Context, opts ...rebconnect.Option) error{
+		"import": func(ctx context.Context, opts ...rebconnect.Option) error {
+			_, err := c.Import(ctx, rebconnect.ImportSource{Text: "vless://a"}, opts...)
 			return err
 		},
-		"add group": func(ctx context.Context, opts ...throne.Option) error {
-			_, err := c.AddGroup(ctx, throne.NewGroup{Name: "x", URL: "https://x"}, opts...)
+		"add group": func(ctx context.Context, opts ...rebconnect.Option) error {
+			_, err := c.AddGroup(ctx, rebconnect.NewGroup{Name: "x", URL: "https://x"}, opts...)
 			return err
 		},
-		"update group": func(ctx context.Context, opts ...throne.Option) error {
+		"update group": func(ctx context.Context, opts ...rebconnect.Option) error {
 			_, err := c.UpdateGroup(ctx, 1, opts...)
 			return err
 		},
-		"update groups": func(ctx context.Context, opts ...throne.Option) error {
+		"update groups": func(ctx context.Context, opts ...rebconnect.Option) error {
 			_, err := c.UpdateGroups(ctx, opts...)
 			return err
 		},
-		"delete group": func(ctx context.Context, opts ...throne.Option) error {
+		"delete group": func(ctx context.Context, opts ...rebconnect.Option) error {
 			_, err := c.DeleteGroup(ctx, 1, opts...)
 			return err
 		},
-		"delete profiles": func(ctx context.Context, opts ...throne.Option) error {
-			_, err := c.DeleteProfiles(ctx, throne.SelectProfiles(1), opts...)
+		"delete profiles": func(ctx context.Context, opts ...rebconnect.Option) error {
+			_, err := c.DeleteProfiles(ctx, rebconnect.SelectProfiles(1), opts...)
 			return err
 		},
-		"update rule-sets": func(ctx context.Context, opts ...throne.Option) error {
+		"update rule-sets": func(ctx context.Context, opts ...rebconnect.Option) error {
 			_, err := c.UpdateRuleSets(ctx, opts...)
 			return err
 		},
-		"update geo assets": func(ctx context.Context, opts ...throne.Option) error {
+		"update geo assets": func(ctx context.Context, opts ...rebconnect.Option) error {
 			_, err := c.UpdateGeoAssets(ctx, nil, opts...)
 			return err
 		},
-		"apply restore": func(ctx context.Context, opts ...throne.Option) error {
+		"apply restore": func(ctx context.Context, opts ...rebconnect.Option) error {
 			_, err := c.ApplyRestore(ctx, 2, nil, opts...)
 			return err
 		},
@@ -185,7 +185,7 @@ func TestAdminWaitFields(t *testing.T) {
 		if to, _ := m["timeout"].(float64); to < 16 || to > 18 || m["wait"] != nil {
 			t.Errorf("%s: body %s, want a timeout from the deadline", name, rec.last(t).Body)
 		}
-		if err := call(ctx, throne.NoWait()); err != nil {
+		if err := call(ctx, rebconnect.NoWait()); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
 		m = rec.last(t).Fields()
@@ -217,7 +217,7 @@ func TestAdminWaitFields(t *testing.T) {
 func TestAdminResponses(t *testing.T) {
 	var resp atomic.Pointer[testserver.Response]
 	c, _ := serve(t, func(context.Context, *testserver.Request) *testserver.Response { return resp.Load() })
-	group := throne.Group{ID: 3, Name: "Provider", Subscription: true, ProfileCount: 12, UpdatedAt: 1760000000, RouteID: 2, ImportRoute: true}
+	group := rebconnect.Group{ID: 3, Name: "Provider", Subscription: true, ProfileCount: 12, UpdatedAt: 1760000000, RouteID: 2, ImportRoute: true}
 	groupJSON := `{"id":3,"name":"Provider","subscription":true,"archived":false,"profile_count":12,"updated_at":1760000000,"route_id":2,"import_route":true}`
 	tests := []struct {
 		name string
@@ -228,45 +228,45 @@ func TestAdminResponses(t *testing.T) {
 		{"import", testserver.OK(json.RawMessage(`{"group":3,"imported":2,"profile_ids":[40,41],"failed":1,"warned":0,` +
 			`"issues":[{"severity":"error","field":"port","message":"Port out of range","count":1,"examples":["vless://h:70000 #x"]}],` +
 			`"errors":[]}`)),
-			func(ctx context.Context) (any, error) { return c.Import(ctx, throne.ImportSource{Text: "x"}) },
-			&throne.ImportResult{Group: 3, Imported: 2, ProfileIDs: []int{40, 41}, Failed: 1, Errors: []string{},
-				Issues: []throne.ImportIssue{{Severity: throne.SeverityError, Field: "port", Message: "Port out of range",
+			func(ctx context.Context) (any, error) { return c.Import(ctx, rebconnect.ImportSource{Text: "x"}) },
+			&rebconnect.ImportResult{Group: 3, Imported: 2, ProfileIDs: []int{40, 41}, Failed: 1, Errors: []string{},
+				Issues: []rebconnect.ImportIssue{{Severity: rebconnect.SeverityError, Field: "port", Message: "Port out of range",
 					Count: 1, Examples: []string{"vless://h:70000 #x"}}}}},
 		{"import queued", testserver.Accepted(map[string]any{"group": 3, "state": "queued"}),
-			func(ctx context.Context) (any, error) { return c.Import(ctx, throne.ImportSource{Text: "x"}) },
-			&throne.ImportResult{Group: 3, State: throne.StateQueued}},
+			func(ctx context.Context) (any, error) { return c.Import(ctx, rebconnect.ImportSource{Text: "x"}) },
+			&rebconnect.ImportResult{Group: 3, State: rebconnect.StateQueued}},
 		{"add group failed update", testserver.OK(json.RawMessage(`{"group":` + groupJSON + `,"update":{"ok":false,"error":"HTTP 403"}}`)),
 			func(ctx context.Context) (any, error) {
-				return c.AddGroup(ctx, throne.NewGroup{Name: "Provider", URL: "https://x"})
+				return c.AddGroup(ctx, rebconnect.NewGroup{Name: "Provider", URL: "https://x"})
 			},
-			&throne.GroupResult{Group: group, Update: &throne.UpdateResult{Error: "HTTP 403"}}},
+			&rebconnect.GroupResult{Group: group, Update: &rebconnect.UpdateResult{Error: "HTTP 403"}}},
 		{"add plain group", testserver.OK(json.RawMessage(`{"group":` + groupJSON + `,"update":null}`)),
-			func(ctx context.Context) (any, error) { return c.AddGroup(ctx, throne.NewGroup{Name: "Provider"}) },
-			&throne.GroupResult{Group: group}},
+			func(ctx context.Context) (any, error) { return c.AddGroup(ctx, rebconnect.NewGroup{Name: "Provider"}) },
+			&rebconnect.GroupResult{Group: group}},
 		{"update group", testserver.OK(json.RawMessage(`{"group":` + groupJSON + `,"update":{"ok":true,"added":3,"updated":10,"removed":1,"kept":1}}`)),
 			func(ctx context.Context) (any, error) { return c.UpdateGroup(ctx, 3) },
-			&throne.GroupResult{Group: group, Update: &throne.UpdateResult{OK: true, Added: 3, Updated: 10, Removed: 1, Kept: 1}}},
+			&rebconnect.GroupResult{Group: group, Update: &rebconnect.UpdateResult{OK: true, Added: 3, Updated: 10, Removed: 1, Kept: 1}}},
 		{"update group accepted", testserver.Accepted(json.RawMessage(`{"group":` + groupJSON + `}`)),
 			func(ctx context.Context) (any, error) { return c.UpdateGroup(ctx, 3) },
-			&throne.GroupResult{Group: group}},
+			&rebconnect.GroupResult{Group: group}},
 		{"update groups", testserver.OK(json.RawMessage(`{"results":[{"id":0,"ok":true,"added":1,"updated":2,"removed":3,"kept":0},` +
 			`{"id":4,"ok":false,"error":"timeout"}]}`)),
 			func(ctx context.Context) (any, error) { return c.UpdateGroups(ctx) },
-			&throne.UpdateGroupsResult{Results: []throne.GroupUpdate{
-				{ID: 0, UpdateResult: throne.UpdateResult{OK: true, Added: 1, Updated: 2, Removed: 3}},
-				{ID: 4, UpdateResult: throne.UpdateResult{Error: "timeout"}}}}},
+			&rebconnect.UpdateGroupsResult{Results: []rebconnect.GroupUpdate{
+				{ID: 0, UpdateResult: rebconnect.UpdateResult{OK: true, Added: 1, Updated: 2, Removed: 3}},
+				{ID: 4, UpdateResult: rebconnect.UpdateResult{Error: "timeout"}}}}},
 		{"update no groups", testserver.OK(json.RawMessage(`{"results":[]}`)),
 			func(ctx context.Context) (any, error) { return c.UpdateGroups(ctx) },
-			&throne.UpdateGroupsResult{Results: []throne.GroupUpdate{}}},
+			&rebconnect.UpdateGroupsResult{Results: []rebconnect.GroupUpdate{}}},
 		{"update groups queued", testserver.Accepted(json.RawMessage(`{"queued":[3,4]}`)),
 			func(ctx context.Context) (any, error) { return c.UpdateGroups(ctx) },
-			&throne.UpdateGroupsResult{Queued: []int{3, 4}}},
+			&rebconnect.UpdateGroupsResult{Queued: []int{3, 4}}},
 		{"delete group", testserver.OK(json.RawMessage(`{"deleted":3}`)),
 			func(ctx context.Context) (any, error) { return c.DeleteGroup(ctx, 3) },
-			&throne.Deletion{Deleted: 3}},
+			&rebconnect.Deletion{Deleted: 3}},
 		{"delete profiles stopping", testserver.Accepted(json.RawMessage(`{"deleted":5,"state":"stopping"}`)),
-			func(ctx context.Context) (any, error) { return c.DeleteProfiles(ctx, throne.SelectGroup(1, "")) },
-			&throne.Deletion{Deleted: 5, State: throne.StateStopping}},
+			func(ctx context.Context) (any, error) { return c.DeleteProfiles(ctx, rebconnect.SelectGroup(1, "")) },
+			&rebconnect.Deletion{Deleted: 5, State: rebconnect.StateStopping}},
 		{"settings", testserver.OK(json.RawMessage(`{"settings":{"log_level":"info","tun_mtu":9000,"kill_switch":false}}`)),
 			func(ctx context.Context) (any, error) { return c.Settings(ctx) },
 			map[string]any{"log_level": "info", "tun_mtu": 9000.0, "kill_switch": false}},
@@ -274,26 +274,26 @@ func TestAdminResponses(t *testing.T) {
 			func(ctx context.Context) (any, error) {
 				return c.SetSettings(ctx, map[string]any{"log_level": "debug"})
 			},
-			&throne.SettingsChange{Settings: map[string]any{"log_level": "debug"}, Changed: []string{"log_level"}, RestartNeeded: true}},
+			&rebconnect.SettingsChange{Settings: map[string]any{"log_level": "debug"}, Changed: []string{"log_level"}, RestartNeeded: true}},
 		{"rule-sets", testserver.OK(json.RawMessage(`{"updated":3,"failures":[{"tag":"geosite-x","error":"404"}]}`)),
 			func(ctx context.Context) (any, error) { return c.UpdateRuleSets(ctx) },
-			&throne.RuleSetUpdate{Updated: 3, Failures: []throne.RuleSetFailure{{Tag: "geosite-x", Error: "404"}}}},
+			&rebconnect.RuleSetUpdate{Updated: 3, Failures: []rebconnect.RuleSetFailure{{Tag: "geosite-x", Error: "404"}}}},
 		{"rule-sets updating", testserver.Accepted(json.RawMessage(`{"state":"updating"}`)),
 			func(ctx context.Context) (any, error) { return c.UpdateRuleSets(ctx) },
-			&throne.RuleSetUpdate{State: throne.StateUpdating}},
+			&rebconnect.RuleSetUpdate{State: rebconnect.StateUpdating}},
 		{"geo assets", testserver.OK(json.RawMessage(`{"files":[{"name":"geoip.dat","url":"https://x/geoip.dat","present":true,` +
 			`"size":1234,"updated_at":1760000000},{"name":"geosite.dat","url":"https://x/geosite.dat","present":false,"size":0,"updated_at":0}]}`)),
 			func(ctx context.Context) (any, error) { return c.GeoAssets(ctx) },
-			[]throne.GeoAsset{{Name: "geoip.dat", URL: "https://x/geoip.dat", Present: true, Size: 1234, UpdatedAt: 1760000000},
+			[]rebconnect.GeoAsset{{Name: "geoip.dat", URL: "https://x/geoip.dat", Present: true, Size: 1234, UpdatedAt: 1760000000},
 				{Name: "geosite.dat", URL: "https://x/geosite.dat"}}},
 		{"update geo assets", testserver.OK(json.RawMessage(`{"files":[{"name":"geoip.dat","ok":true,"skipped":true},` +
 			`{"name":"geosite.dat","ok":false,"error":"timeout"}]}`)),
-			func(ctx context.Context) (any, error) { return c.UpdateGeoAssets(ctx, nil, throne.OnlyMissing()) },
-			&throne.GeoUpdate{Files: []throne.GeoFileResult{{Name: "geoip.dat", OK: true, Skipped: true},
+			func(ctx context.Context) (any, error) { return c.UpdateGeoAssets(ctx, nil, rebconnect.OnlyMissing()) },
+			&rebconnect.GeoUpdate{Files: []rebconnect.GeoFileResult{{Name: "geoip.dat", OK: true, Skipped: true},
 				{Name: "geosite.dat", Error: "timeout"}}}},
 		{"update geo assets downloading", testserver.Accepted(json.RawMessage(`{"state":"downloading"}`)),
 			func(ctx context.Context) (any, error) { return c.UpdateGeoAssets(ctx, nil) },
-			&throne.GeoUpdate{State: throne.StateDownloading}},
+			&rebconnect.GeoUpdate{State: rebconnect.StateDownloading}},
 		{"restart", testserver.Accepted(json.RawMessage(`{"restarting":true,"resume":true}`)),
 			func(ctx context.Context) (any, error) { return c.Restart(ctx) },
 			true},
@@ -302,23 +302,23 @@ func TestAdminResponses(t *testing.T) {
 			nil},
 		{"apply restore", testserver.OK(json.RawMessage(`{"restored":["profiles","routes"],"skipped_rules":2,"restarting":true}`)),
 			func(ctx context.Context) (any, error) { return c.ApplyRestore(ctx, 2, nil) },
-			&throne.RestoreResult{Restored: []string{"profiles", "routes"}, SkippedRules: 2, Restarting: true}},
+			&rebconnect.RestoreResult{Restored: []string{"profiles", "routes"}, SkippedRules: 2, Restarting: true}},
 		{"apply restore applying", testserver.Accepted(json.RawMessage(`{"id":2,"state":"applying"}`)),
 			func(ctx context.Context) (any, error) { return c.ApplyRestore(ctx, 2, nil) },
-			&throne.RestoreResult{State: throne.StateApplying}},
+			&rebconnect.RestoreResult{State: rebconnect.StateApplying}},
 		{"restore status complete", testserver.OK(json.RawMessage(`{"id":2,"size":1500,"received":1500,"state":"complete",` +
 			`"archive":{"created_at":"Thu Oct 16 15:04:05 2026","platform":"winnt","parts":["profiles","icons"]}}`)),
 			func(ctx context.Context) (any, error) { return c.RestoreStatus(ctx, 2) },
-			&throne.RestoreUpload{ID: 2, Size: 1500, Received: 1500, State: throne.UploadComplete, Archive: &throne.Archive{
+			&rebconnect.RestoreUpload{ID: 2, Size: 1500, Received: 1500, State: rebconnect.UploadComplete, Archive: &rebconnect.Archive{
 				CreatedAt: "Thu Oct 16 15:04:05 2026", Platform: "winnt", Parts: []string{"profiles", "icons"}}}},
 		{"restore status failed", testserver.OK(json.RawMessage(`{"id":2,"size":1500,"received":1500,"state":"failed",` +
-			`"error":"The archive holds nothing Throne can restore"}`)),
+			`"error":"The archive holds nothing RebConnect can restore"}`)),
 			func(ctx context.Context) (any, error) { return c.RestoreStatus(ctx, 2) },
-			&throne.RestoreUpload{ID: 2, Size: 1500, Received: 1500, State: throne.UploadFailed,
-				Error: "The archive holds nothing Throne can restore"}},
+			&rebconnect.RestoreUpload{ID: 2, Size: 1500, Received: 1500, State: rebconnect.UploadFailed,
+				Error: "The archive holds nothing RebConnect can restore"}},
 		{"restore status uploading", testserver.OK(json.RawMessage(`{"id":2,"size":1500,"received":1000,"state":"uploading"}`)),
 			func(ctx context.Context) (any, error) { return c.RestoreStatus(ctx, 2) },
-			&throne.RestoreUpload{ID: 2, Size: 1500, Received: 1000, State: throne.UploadUploading}},
+			&rebconnect.RestoreUpload{ID: 2, Size: 1500, Received: 1000, State: rebconnect.UploadUploading}},
 	}
 	for _, tt := range tests {
 		resp.Store(tt.resp)
@@ -333,16 +333,16 @@ func TestAdminResponses(t *testing.T) {
 	}
 
 	resp.Store(testserver.Error(403, "forbidden", "Management requests are accepted only from this device."))
-	if _, err := c.DeleteGroup(t.Context(), 3); throne.ErrorCode(err) != throne.CodeForbidden {
+	if _, err := c.DeleteGroup(t.Context(), 3); rebconnect.ErrorCode(err) != rebconnect.CodeForbidden {
 		t.Fatalf("err = %v, want forbidden", err)
 	}
 }
 
-// fakeBackup serves one backup archive in chunks, as Throne does. Calls arrive one at a
+// fakeBackup serves one backup archive in chunks, as RebConnect does. Calls arrive one at a
 // time.
 type fakeBackup struct {
 	archive []byte
-	// building is how many reads Throne answers busy before the archive is built.
+	// building is how many reads RebConnect answers busy before the archive is built.
 	building int
 	// tamper may change a chunk on its way out.
 	tamper func(offset int, data []byte, eof bool) ([]byte, bool)
@@ -414,8 +414,8 @@ func paths(reqs []*testserver.Request) []string {
 }
 
 func TestBackup(t *testing.T) {
-	defer throne.SetPollInterval(10 * time.Millisecond)()
-	defer throne.SetBackupChunk(4096)()
+	defer rebconnect.SetPollInterval(10 * time.Millisecond)()
+	defer rebconnect.SetBackupChunk(4096)()
 	archive := archiveBytes(10000)
 	sum := sha256.Sum256(archive)
 	sha := hex.EncodeToString(sum[:])
@@ -426,11 +426,11 @@ func TestBackup(t *testing.T) {
 		c, _ := serve(t, rec.handle)
 		var buf bytes.Buffer
 		var raw json.RawMessage
-		info, err := c.Backup(rawbody.With(t.Context(), &raw), &buf, []string{throne.PartProfiles, throne.PartOTP})
+		info, err := c.Backup(rawbody.With(t.Context(), &raw), &buf, []string{rebconnect.PartProfiles, rebconnect.PartOTP})
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := &throne.BackupInfo{ID: 4, Size: 10000, SHA256: sha, Parts: []string{"profiles", "otp"}}
+		want := &rebconnect.BackupInfo{ID: 4, Size: 10000, SHA256: sha, Parts: []string{"profiles", "otp"}}
 		if !reflect.DeepEqual(info, want) {
 			t.Fatalf("BackupInfo = %+v, want %+v", info, want)
 		}
@@ -452,12 +452,12 @@ func TestBackup(t *testing.T) {
 		rec := &recorder{answer: f.answer}
 		c, _ := serve(t, rec.handle)
 		var buf bytes.Buffer
-		info, err := c.Backup(t.Context(), &buf, nil, throne.NoWait())
+		info, err := c.Backup(t.Context(), &buf, nil, rebconnect.NoWait())
 		if err != nil {
 			t.Fatal(err)
 		}
 		s := sha256.Sum256(archive[:3000])
-		want := &throne.BackupInfo{ID: 4, Size: 3000, SHA256: hex.EncodeToString(s[:]), Parts: backupParts}
+		want := &rebconnect.BackupInfo{ID: 4, Size: 3000, SHA256: hex.EncodeToString(s[:]), Parts: backupParts}
 		if !reflect.DeepEqual(info, want) || !bytes.Equal(buf.Bytes(), archive[:3000]) {
 			t.Fatalf("BackupInfo = %+v, %d bytes", info, buf.Len())
 		}
@@ -539,7 +539,7 @@ func TestBackup(t *testing.T) {
 		f := &fakeBackup{archive: archive, post: testserver.Error(409, "busy", "Two backups are kept already")}
 		rec := &recorder{answer: f.answer}
 		c, _ := serve(t, rec.handle)
-		if _, err := c.Backup(t.Context(), io.Discard, nil); throne.ErrorCode(err) != throne.CodeBusy {
+		if _, err := c.Backup(t.Context(), io.Discard, nil); rebconnect.ErrorCode(err) != rebconnect.CodeBusy {
 			t.Fatalf("err = %v, want busy", err)
 		}
 		if n := len(rec.requests()); n != 1 {
@@ -548,7 +548,7 @@ func TestBackup(t *testing.T) {
 	})
 }
 
-// fakeRestore takes one upload in chunks, as Throne does. Calls arrive one at a time.
+// fakeRestore takes one upload in chunks, as RebConnect does. Calls arrive one at a time.
 type fakeRestore struct {
 	limit    int
 	size     int64
@@ -556,7 +556,7 @@ type fakeRestore struct {
 	received []byte
 	// complete, when set, answers the chunk that completes the upload.
 	complete *testserver.Response
-	// accept makes the completing chunk answer 202, as when Throne's wait ends during the
+	// accept makes the completing chunk answer 202, as when RebConnect's wait ends during the
 	// check; inspecting is how many reads of the upload still find it being checked.
 	accept     bool
 	inspecting int
@@ -672,8 +672,8 @@ func TestUploadRestore(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := &throne.RestoreUpload{ID: 2, Size: 2500, Received: 2500, State: throne.UploadComplete,
-			Archive: &throne.Archive{CreatedAt: "Thu Oct 16 15:04:05 2026", Platform: "linux", Parts: []string{"profiles", "routes"}}}
+		want := &rebconnect.RestoreUpload{ID: 2, Size: 2500, Received: 2500, State: rebconnect.UploadComplete,
+			Archive: &rebconnect.Archive{CreatedAt: "Thu Oct 16 15:04:05 2026", Platform: "linux", Parts: []string{"profiles", "routes"}}}
 		if !reflect.DeepEqual(up, want) {
 			t.Fatalf("RestoreUpload = %+v, want %+v", up, want)
 		}
@@ -745,7 +745,7 @@ func TestUploadRestore(t *testing.T) {
 		f := &fakeRestore{limit: 1000, complete: testserver.Error(422, "checksum_mismatch", "The archive does not match its SHA-256")}
 		rec := &recorder{answer: f.answer}
 		c, _ := serve(t, rec.handle)
-		if _, err := c.UploadRestore(t.Context(), bytes.NewReader(archiveBytes(1500))); throne.ErrorCode(err) != throne.CodeChecksumMismatch {
+		if _, err := c.UploadRestore(t.Context(), bytes.NewReader(archiveBytes(1500))); rebconnect.ErrorCode(err) != rebconnect.CodeChecksumMismatch {
 			t.Fatalf("err = %v, want checksum_mismatch", err)
 		}
 		if r := rec.last(t); r.Method != "DELETE" || r.Path != "/v1/restores/2" {
@@ -754,12 +754,12 @@ func TestUploadRestore(t *testing.T) {
 	})
 
 	t.Run("refused", func(t *testing.T) {
-		f := &fakeRestore{limit: 1000, refuse: "The archive holds nothing Throne can restore"}
+		f := &fakeRestore{limit: 1000, refuse: "The archive holds nothing RebConnect can restore"}
 		rec := &recorder{answer: f.answer}
 		c, _ := serve(t, rec.handle)
 		_, err := c.UploadRestore(t.Context(), bytes.NewReader(archiveBytes(1500)))
-		var apiErr *throne.APIError
-		if !errors.As(err, &apiErr) || apiErr.Code != throne.CodeInvalidArchive || apiErr.Message != f.refuse {
+		var apiErr *rebconnect.APIError
+		if !errors.As(err, &apiErr) || apiErr.Code != rebconnect.CodeInvalidArchive || apiErr.Message != f.refuse {
 			t.Fatalf("err = %v, want invalid_archive", err)
 		}
 		if r := rec.last(t); r.Method != "DELETE" || r.Path != "/v1/restores/2" {
@@ -767,7 +767,7 @@ func TestUploadRestore(t *testing.T) {
 		}
 	})
 
-	defer throne.SetPollInterval(10 * time.Millisecond)()
+	defer rebconnect.SetPollInterval(10 * time.Millisecond)()
 	uploaded := []string{"POST /v1/restores", "PUT /v1/restores/2", "PUT /v1/restores/2"}
 
 	t.Run("checked after the wait", func(t *testing.T) {
@@ -778,8 +778,8 @@ func TestUploadRestore(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := &throne.RestoreUpload{ID: 2, Size: 1500, Received: 1500, State: throne.UploadComplete,
-			Archive: &throne.Archive{CreatedAt: "Thu Oct 16 15:04:05 2026", Platform: "linux", Parts: []string{"profiles", "routes"}}}
+		want := &rebconnect.RestoreUpload{ID: 2, Size: 1500, Received: 1500, State: rebconnect.UploadComplete,
+			Archive: &rebconnect.Archive{CreatedAt: "Thu Oct 16 15:04:05 2026", Platform: "linux", Parts: []string{"profiles", "routes"}}}
 		if !reflect.DeepEqual(up, want) {
 			t.Fatalf("RestoreUpload = %+v, want %+v", up, want)
 		}
@@ -790,12 +790,12 @@ func TestUploadRestore(t *testing.T) {
 	})
 
 	t.Run("refused after the wait", func(t *testing.T) {
-		f := &fakeRestore{limit: 1000, accept: true, inspecting: 1, refuse: "The archive holds nothing Throne can restore"}
+		f := &fakeRestore{limit: 1000, accept: true, inspecting: 1, refuse: "The archive holds nothing RebConnect can restore"}
 		rec := &recorder{answer: f.answer}
 		c, _ := serve(t, rec.handle)
 		_, err := c.UploadRestore(t.Context(), bytes.NewReader(archiveBytes(1500)))
-		var apiErr *throne.APIError
-		if !errors.As(err, &apiErr) || apiErr.Status != 422 || apiErr.Code != throne.CodeInvalidArchive || apiErr.Message != f.refuse {
+		var apiErr *rebconnect.APIError
+		if !errors.As(err, &apiErr) || apiErr.Status != 422 || apiErr.Code != rebconnect.CodeInvalidArchive || apiErr.Message != f.refuse {
 			t.Fatalf("err = %v, want invalid_archive", err)
 		}
 		wantPaths := append(slices.Clone(uploaded), "GET /v1/restores/2", "GET /v1/restores/2", "DELETE /v1/restores/2")
@@ -827,7 +827,7 @@ func TestUploadRestore(t *testing.T) {
 			return f.answer(r)
 		}}
 		c, _ := serve(t, rec.handle)
-		if _, err := c.UploadRestore(t.Context(), bytes.NewReader(archiveBytes(1500))); throne.ErrorCode(err) != throne.CodeNotFound {
+		if _, err := c.UploadRestore(t.Context(), bytes.NewReader(archiveBytes(1500))); rebconnect.ErrorCode(err) != rebconnect.CodeNotFound {
 			t.Fatalf("err = %v, want not_found", err)
 		}
 	})
@@ -851,24 +851,24 @@ func TestLogs(t *testing.T) {
 	rec := &recorder{answer: func(*testserver.Request) *testserver.Response { return resp.Load() }}
 	c, _ := serve(t, rec.handle)
 	tests := []struct {
-		q     throne.LogQuery
+		q     rebconnect.LogQuery
 		query map[string]string
 		wait  time.Duration
 	}{
-		{throne.LogQuery{}, nil, 0},
-		{throne.LogQuery{Limit: 50}, map[string]string{"limit": "50"}, 0},
-		{throne.LogQuery{Limit: 5000}, map[string]string{"limit": "1000"}, 0},
-		{throne.LogQuery{Limit: -1}, nil, 0},
-		{throne.LogQuery{Wait: 25 * time.Second, After: 7}, nil, 0},
-		{throne.LogQuery{Instance: "9f2c01d4a7be3355", After: 1452, Limit: 1000, Wait: 25 * time.Second},
+		{rebconnect.LogQuery{}, nil, 0},
+		{rebconnect.LogQuery{Limit: 50}, map[string]string{"limit": "50"}, 0},
+		{rebconnect.LogQuery{Limit: 5000}, map[string]string{"limit": "1000"}, 0},
+		{rebconnect.LogQuery{Limit: -1}, nil, 0},
+		{rebconnect.LogQuery{Wait: 25 * time.Second, After: 7}, nil, 0},
+		{rebconnect.LogQuery{Instance: "9f2c01d4a7be3355", After: 1452, Limit: 1000, Wait: 25 * time.Second},
 			map[string]string{"instance": "9f2c01d4a7be3355", "after": "1452", "limit": "1000", "timeout": "25"}, 25 * time.Second},
-		{throne.LogQuery{Instance: "a", Wait: 400 * time.Millisecond}, map[string]string{"instance": "a", "after": "0"}, 0},
-		{throne.LogQuery{Instance: "a", After: 2, Wait: 2*time.Second + 900*time.Millisecond},
+		{rebconnect.LogQuery{Instance: "a", Wait: 400 * time.Millisecond}, map[string]string{"instance": "a", "after": "0"}, 0},
+		{rebconnect.LogQuery{Instance: "a", After: 2, Wait: 2*time.Second + 900*time.Millisecond},
 			map[string]string{"instance": "a", "after": "2", "timeout": "2"}, 2 * time.Second},
-		{throne.LogQuery{Instance: "a", After: 2, Wait: 301 * time.Second},
+		{rebconnect.LogQuery{Instance: "a", After: 2, Wait: 301 * time.Second},
 			map[string]string{"instance": "a", "after": "2", "timeout": "300"}, 300 * time.Second},
 	}
-	want := &throne.Logs{Instance: "9f2c01d4a7be3355", Cursor: 1452, More: true, Dropped: 3, Lines: []throne.LogLine{
+	want := &rebconnect.Logs{Instance: "9f2c01d4a7be3355", Cursor: 1452, More: true, Dropped: 3, Lines: []rebconnect.LogLine{
 		{Seq: 1451, Time: 1760000000, Text: "[Core] started"}, {Seq: 1452, Time: 1760000001, Text: "…"}}}
 	for _, tt := range tests {
 		logs, err := c.Logs(t.Context(), tt.q)
@@ -881,17 +881,17 @@ func TestLogs(t *testing.T) {
 		if r := rec.last(t); r.Method != "GET" || r.Path != "/v1/logs" || !reflect.DeepEqual(r.Query, tt.query) || r.Body != nil {
 			t.Errorf("%+v: request %s %s %v %s, want the query %v", tt.q, r.Method, r.Path, r.Query, r.Body, tt.query)
 		}
-		if w := throne.LogsWait(tt.q); w != tt.wait {
+		if w := rebconnect.LogsWait(tt.q); w != tt.wait {
 			t.Errorf("%+v: the call allows a hold of %v, want %v", tt.q, w, tt.wait)
 		}
 	}
 
 	resp.Store(testserver.OK(json.RawMessage(`{"instance":"b","cursor":0,"more":false,"dropped":0,"lines":[]}`)))
-	if logs, err := c.Logs(t.Context(), throne.LogQuery{}); err != nil || logs.Instance != "b" || logs.Lines == nil || len(logs.Lines) != 0 {
+	if logs, err := c.Logs(t.Context(), rebconnect.LogQuery{}); err != nil || logs.Instance != "b" || logs.Lines == nil || len(logs.Lines) != 0 {
 		t.Fatalf("empty log: %+v, %v", logs, err)
 	}
 	resp.Store(testserver.Error(403, "forbidden", "Management requests are accepted only from this device."))
-	if _, err := c.Logs(t.Context(), throne.LogQuery{}); throne.ErrorCode(err) != throne.CodeForbidden {
+	if _, err := c.Logs(t.Context(), rebconnect.LogQuery{}); rebconnect.ErrorCode(err) != rebconnect.CodeForbidden {
 		t.Fatalf("err = %v, want forbidden", err)
 	}
 }

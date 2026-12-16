@@ -1,4 +1,4 @@
-package throne
+package rebconnect
 
 import (
 	"errors"
@@ -50,22 +50,22 @@ const (
 	CodeRestarting             = "restarting"
 )
 
-// Deprecated: only an older Throne sends it; imports into subscription groups are allowed now.
+// Deprecated: only an older RebConnect sends it; imports into subscription groups are allowed now.
 const CodeSubscriptionGroup = "subscription_group"
 
-// ErrRejected means that Throne closed the connection before it sent a complete
-// response. Throne closes the connection without a word when a request fails
+// ErrRejected means that RebConnect closed the connection before it sent a complete
+// response. RebConnect closes the connection without a word when a request fails
 // authentication, so the key is probably wrong. It also refuses addresses outside its
 // allowed list, connections over its limits, and clients of an unsupported protocol
-// version. After 5 failed attempts within a minute from one address, Throne refuses
+// version. After 5 failed attempts within a minute from one address, RebConnect refuses
 // every connection from that address for 60 s, so a client there that still has an old
 // key locks out the others at that address, such as those behind the same NAT. It does
 // not do that when a client at the address authenticated in the last 10 minutes, and
 // never for loopback.
-var ErrRejected = errors.New("throne: connection closed before a response: the key is probably wrong, or Throne refused this connection " +
+var ErrRejected = errors.New("rebconnect: connection closed before a response: the key is probably wrong, or RebConnect refused this connection " +
 	"(after 5 failed attempts from one address it refuses every connection from there for 60 s, so a client there with an old key locks the others out)")
 
-// APIError is an error response from Throne, one with a status of 400 or more.
+// APIError is an error response from RebConnect, one with a status of 400 or more.
 type APIError struct {
 	// Status follows HTTP status semantics, such as 409.
 	Status int
@@ -78,11 +78,11 @@ type APIError struct {
 func (e *APIError) Error() string {
 	switch {
 	case e.Code == "":
-		return fmt.Sprintf("throne: status %d", e.Status)
+		return fmt.Sprintf("rebconnect: status %d", e.Status)
 	case e.Message == "":
-		return "throne: " + e.Code
+		return "rebconnect: " + e.Code
 	}
-	return fmt.Sprintf("throne: %s: %s", e.Code, e.Message)
+	return fmt.Sprintf("rebconnect: %s: %s", e.Code, e.Message)
 }
 
 // ErrorCode returns the Code of the APIError in err's chain, or "" if there is none.

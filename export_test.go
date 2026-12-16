@@ -1,4 +1,4 @@
-package throne
+package rebconnect
 
 import (
 	"context"
@@ -21,7 +21,7 @@ func SetBackupChunk(n int) (restore func()) {
 }
 
 // EventsWait and LogsWait return how long the call that Events and Logs make for q lets
-// Throne hold it, which a ctx without a deadline allows for; they send nothing.
+// RebConnect hold it, which a ctx without a deadline allows for; they send nothing.
 func EventsWait(q EventsQuery) time.Duration {
 	return callWait(func(a api) { a.Events(context.Background(), q) })
 }

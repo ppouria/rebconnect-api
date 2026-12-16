@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/throneproj/Throne-api/internal/web"
+	"github.com/ppouria/rebconnect-api/internal/web"
 	"golang.org/x/crypto/argon2"
 )
 
@@ -46,14 +46,14 @@ func webRun(t *testing.T, env map[string]string, stdin string, args ...string) (
 	var out, errOut bytes.Buffer
 	code := run(args, strings.NewReader(stdin), &out, &errOut, func(k string) string { return env[k] })
 	if strings.Contains(out.String()+errOut.String(), webKey) {
-		t.Fatalf("thronectl %v printed the key", args)
+		t.Fatalf("rebctl %v printed the key", args)
 	}
 	return code, out.String() + errOut.String()
 }
 
 func TestWebUsageErrors(t *testing.T) {
 	dir := t.TempDir()
-	env := map[string]string{"THRONE_KEY": webKey, "THRONE_WEB_STATE_DIR": dir}
+	env := map[string]string{"REBCONNECT_KEY": webKey, "REBCONNECT_WEB_STATE_DIR": dir}
 	empty := filepath.Join(dir, "empty")
 	os.WriteFile(empty, []byte("\n"), 0o600)
 	cases := []struct {
@@ -61,9 +61,9 @@ func TestWebUsageErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{map[string]string{"THRONE_WEB_STATE_DIR": dir}, []string{"web"}, "no key"},
+		{map[string]string{"REBCONNECT_WEB_STATE_DIR": dir}, []string{"web"}, "no key"},
 		{env, []string{"web", "--listen", "localhost:80"}, "--listen: \"localhost\" is not an IP address"},
-		{map[string]string{"THRONE_KEY": webKey, "THRONE_WEB_LISTEN": "::1:80"}, []string{"web"}, "THRONE_WEB_LISTEN:"},
+		{map[string]string{"REBCONNECT_KEY": webKey, "REBCONNECT_WEB_LISTEN": "::1:80"}, []string{"web"}, "REBCONNECT_WEB_LISTEN:"},
 		{env, []string{"web", "--tls", "maybe"}, "--tls: want auto, on or off"},
 		{env, []string{"web", "--tls-cert", "c.pem"}, "--tls-cert needs a key too"},
 		{env, []string{"web", "--tls", "off", "--tls-cert", "c.pem", "--tls-key", "k.pem"}, "turns TLS off"},
@@ -84,11 +84,11 @@ func TestWebUsageErrors(t *testing.T) {
 
 func TestWebConfig(t *testing.T) {
 	env := map[string]string{
-		"THRONE_WEB_LISTEN":        "*:9443",
-		"THRONE_WEB_STATE_DIR":     "/env/state",
-		"THRONE_WEB_TLS":           "off",
-		"THRONE_WEB_ALLOW_HOST":    "a.lan, b.lan c.lan",
-		"THRONE_WEB_PASSWORD_FILE": "/run/secrets/pw",
+		"REBCONNECT_WEB_LISTEN":        "*:9443",
+		"REBCONNECT_WEB_STATE_DIR":     "/env/state",
+		"REBCONNECT_WEB_TLS":           "off",
+		"REBCONNECT_WEB_ALLOW_HOST":    "a.lan, b.lan c.lan",
+		"REBCONNECT_WEB_PASSWORD_FILE": "/run/secrets/pw",
 		"STATE_DIRECTORY":          "/var/lib/a" + string(os.PathListSeparator) + "/var/lib/b",
 	}
 	c := &cli{getenv: func(k string) string { return env[k] }}
@@ -124,14 +124,14 @@ func TestWebConfig(t *testing.T) {
 		t.Errorf("a certificate on loopback: %+v", cfg)
 	}
 	env = map[string]string{}
-	if cfg, _ = c.webConfig(webFlags{}); !strings.HasSuffix(cfg.StateDir, filepath.Join("thronectl", "web")) {
+	if cfg, _ = c.webConfig(webFlags{}); !strings.HasSuffix(cfg.StateDir, filepath.Join("rebctl", "web")) {
 		t.Errorf("default state directory %s", cfg.StateDir)
 	}
 }
 
 func TestWebPasswd(t *testing.T) {
 	dir := t.TempDir()
-	env := map[string]string{"THRONE_WEB_STATE_DIR": dir}
+	env := map[string]string{"REBCONNECT_WEB_STATE_DIR": dir}
 	if code, out := webRun(t, env, "short\n", "web", "passwd"); code != 2 || !strings.Contains(out, "at least 8") {
 		t.Errorf("short password: exit %d, %q", code, out)
 	}
@@ -147,11 +147,11 @@ func TestWebPasswd(t *testing.T) {
 		!hashMatches(t, filepath.Join(other, "password"), "flagged secret") {
 		t.Errorf("--state-dir: exit %d", code)
 	}
-	env["THRONE_WEB_PASSWORD_FILE"] = "/run/secrets/pw"
+	env["REBCONNECT_WEB_PASSWORD_FILE"] = "/run/secrets/pw"
 	if code, out := webRun(t, env, "a long secret\n", "web", "passwd"); code != 2 || !strings.Contains(out, "change that file") {
 		t.Errorf("with a password file: exit %d, %q", code, out)
 	}
-	delete(env, "THRONE_WEB_PASSWORD_FILE")
+	delete(env, "REBCONNECT_WEB_PASSWORD_FILE")
 
 	old, oldHidden := isTerminal, readHidden
 	t.Cleanup(func() { isTerminal, readHidden = old, oldHidden })
@@ -172,7 +172,7 @@ func TestWebPasswd(t *testing.T) {
 	}
 }
 
-// startWeb runs thronectl web until the returned stop, which returns the exit status,
+// startWeb runs rebctl web until the returned stop, which returns the exit status,
 // and waits for its first serving line.
 func startWeb(t *testing.T, env map[string]string, args ...string) (stderr *lockedBuffer, url string, stop func() int) {
 	t.Helper()
@@ -192,18 +192,18 @@ func startWeb(t *testing.T, env map[string]string, args ...string) (stderr *lock
 		case code := <-exited:
 			return code
 		case <-time.After(10 * time.Second):
-			t.Fatal("thronectl web did not stop")
+			t.Fatal("rebctl web did not stop")
 			return -1
 		}
 	}
-	serving := regexp.MustCompile(`thronectl web: serving on (https?://127\.0\.0\.1:\d+/) for Throne at 127\.0\.0\.1:1\n`)
+	serving := regexp.MustCompile(`rebctl web: serving on (https?://127\.0\.0\.1:\d+/) for RebConnect at 127\.0\.0\.1:1\n`)
 	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 		if m := serving.FindStringSubmatch(stderr.String()); m != nil {
 			return stderr, m[1], stop
 		}
 		select {
 		case code := <-exited:
-			t.Fatalf("thronectl web exited with %d: %q", code, stderr.String())
+			t.Fatalf("rebctl web exited with %d: %q", code, stderr.String())
 		default:
 		}
 	}
@@ -214,9 +214,9 @@ func startWeb(t *testing.T, env map[string]string, args ...string) (stderr *lock
 
 func TestWebServe(t *testing.T) {
 	dir := t.TempDir()
-	env := map[string]string{"THRONE_KEY": webKey, "THRONE_ADDR": "127.0.0.1:1"}
+	env := map[string]string{"REBCONNECT_KEY": webKey, "REBCONNECT_ADDR": "127.0.0.1:1"}
 	stderr, url, stop := startWeb(t, env, "--listen", "127.0.0.1:0", "--state-dir", dir)
-	m := regexp.MustCompile(`thronectl web: created the web UI password: (\S+)\nthronectl web: change it with 'thronectl web passwd'\n`).
+	m := regexp.MustCompile(`rebctl web: created the web UI password: (\S+)\nrebctl web: change it with 'rebctl web passwd'\n`).
 		FindStringSubmatch(stderr.String())
 	if m == nil {
 		stop()

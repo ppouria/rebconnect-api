@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reference implementation of the Throne API v1 frame layer. Writes v1.json next to itself.
+"""Reference implementation of the RebConnect API v1 frame layer. Writes v1.json next to itself.
 
 Dependency-free on purpose: ChaCha20-Poly1305 is implemented here from RFC 8439 and checked
 against the RFC's own test vectors before anything is written.
@@ -12,7 +12,7 @@ import json
 import os
 import struct
 
-PROTOCOL = "throne-api/1"
+PROTOCOL = "rebconnect-api/1"
 VERSION = 0x01
 C2S_LIMIT = 1 << 20
 S2C_LIMIT = 64 << 20
@@ -204,7 +204,7 @@ def main():
                            ensure_ascii=False, separators=(",", ":"))
     second, _ = build_case(
         "multi-block and empty frames",
-        hashlib.sha256(b"throne-api vector key 2").digest(),
+        hashlib.sha256(b"rebconnect-api vector key 2").digest(),
         hashlib.sha256(b"server hello 2").digest()[:16],
         hashlib.sha256(b"client hello 2").digest()[:16],
         [

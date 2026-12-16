@@ -15,7 +15,7 @@ const NO_PROFILES = [];
 const NO_GROUPS = [];
 const KIND_LABELS = { latency: 'Latency test', ip: 'IP test', speed: 'Speed test' };
 const SORTS = [
-  ['order', 'Throne order'],
+  ['order', 'RebConnect order'],
   ['name', 'Name'],
   ['latency', 'Latency'],
   ['speed', 'Download speed'],
@@ -92,7 +92,7 @@ function ProfileRow({ p, checked, running, pending, onToggle, onConnect, onEdit,
     <td class="c-traffic"><${Traffic} p=${p} compact /></td>
     <td class="c-act">
       <button type="button" class="icon-btn small" aria-label=${`Edit ${p.name}`} disabled=${editDisabled}
-        title=${editDisabled ? 'Needs admin rights on Throne' : 'Edit the profile'} onClick=${() => onEdit(p)}>
+        title=${editDisabled ? 'Needs admin rights on RebConnect' : 'Edit the profile'} onClick=${() => onEdit(p)}>
         <${Icon} name="edit" size=${16} />
       </button>
     </td>
@@ -145,7 +145,7 @@ export function ProfilesView() {
   const groupsRes = useResource(() => api.get('api/v1/groups'), { topics: ['groups'], throttle: 1000 });
   const groups = (groupsRes.data && groupsRes.data.groups) || NO_GROUPS;
   const [groupId, setGroupId] = useState(() => {
-    const saved = storageGet('throne.group');
+    const saved = storageGet('rebconnect.group');
     return saved === null ? null : Number(saved);
   });
   const group = groups.find(g => g.id === groupId) || (groupsRes.data ? groups[0] || null : null);
@@ -160,8 +160,8 @@ export function ProfilesView() {
   const runningJob = ((tests.data && tests.data.jobs) || []).find(j => j.state === 'running') || null;
 
   const [filter, setFilter] = useState('');
-  const [sort, setSort] = useState(() => storageGet('throne.sort', 'order'));
-  const [desc, setDesc] = useState(() => storageGet('throne.sortDesc') === '1');
+  const [sort, setSort] = useState(() => storageGet('rebconnect.sort', 'order'));
+  const [desc, setDesc] = useState(() => storageGet('rebconnect.sortDesc') === '1');
   const [limit, setLimit] = useState(PAGE);
   const [selected, setSelected] = useState(() => new Set());
   const [connectingId, setConnectingId] = useState(null);
@@ -193,15 +193,15 @@ export function ProfilesView() {
 
   const selectGroup = id => {
     setGroupId(id);
-    storageSet('throne.group', id);
+    storageSet('rebconnect.group', id);
   };
   const changeSort = value => {
     setSort(value);
-    storageSet('throne.sort', value);
+    storageSet('rebconnect.sort', value);
   };
   const toggleDesc = () => {
     setDesc(!desc);
-    storageSet('throne.sortDesc', desc ? null : '1');
+    storageSet('rebconnect.sortDesc', desc ? null : '1');
   };
 
   const toggle = (id, shift) => {
@@ -305,7 +305,7 @@ export function ProfilesView() {
   const deleteSelected = async () => {
     const ids = profiles.filter(p => selected.has(p.id)).map(p => p.id);
     if (!ids.length) return;
-    const runningNote = ids.includes(runningId) ? ' The running profile is among them: Throne stops it first.' : '';
+    const runningNote = ids.includes(runningId) ? ' The running profile is among them: RebConnect stops it first.' : '';
     const ok = await confirmDialog({
       title: 'Delete profiles',
       message: `Delete ${plural(ids.length, 'profile')} from ${group.name}? This cannot be undone.${runningNote}`,
@@ -315,7 +315,7 @@ export function ProfilesView() {
     if (!ok) return;
     try {
       const r = await api.del('api/v1/profiles', { profiles: ids });
-      toast(r.state === 'stopping' ? 'Throne stops the running profile, then deletes the profiles.' : `Deleted ${plural(r.deleted ?? ids.length, 'profile')}.`, { kind: 'success' });
+      toast(r.state === 'stopping' ? 'RebConnect stops the running profile, then deletes the profiles.' : `Deleted ${plural(r.deleted ?? ids.length, 'profile')}.`, { kind: 'success' });
       setSelected(new Set());
       profilesRes.reload();
       groupsRes.reload();
@@ -334,7 +334,7 @@ export function ProfilesView() {
     try {
       const r = await api.post(`api/v1/groups/${g.id}/update`, { timeout: 60 });
       const u = r.update;
-      if (!u) toast(`${g.name}: the update carries on in Throne.`);
+      if (!u) toast(`${g.name}: the update carries on in RebConnect.`);
       else if (u.ok === false) toast(`${g.name}: the update failed.`, { kind: 'error', detail: u.error || '' });
       else toast(`${g.name} updated: ${updateSummary(u)}.`, { kind: 'success' });
       groupsRes.reload();
@@ -353,7 +353,7 @@ export function ProfilesView() {
       const results = r.results || [];
       const nameOf = id => (groups.find(g => g.id === id) || { name: `Group ${id}` }).name;
       const failed = results.filter(x => !x.ok);
-      if (r.queued) toast('The subscription updates carry on in Throne.');
+      if (r.queued) toast('The subscription updates carry on in RebConnect.');
       else if (!results.length) toast('There is no subscription to update.');
       else if (failed.length) {
         toast(`${failed.length} of ${plural(results.length, 'subscription')} failed to update.`, {
@@ -380,7 +380,7 @@ export function ProfilesView() {
     if (!ok) return;
     try {
       const r = await api.del(`api/v1/groups/${g.id}`);
-      toast(r.state === 'stopping' ? `Throne stops the running profile, then deletes ${g.name}.` : `Deleted ${g.name}.`, { kind: 'success' });
+      toast(r.state === 'stopping' ? `RebConnect stops the running profile, then deletes ${g.name}.` : `Deleted ${g.name}.`, { kind: 'success' });
       groupsRes.reload();
     } catch (e) {
       toastError(e, 'Delete failed');
@@ -392,7 +392,7 @@ export function ProfilesView() {
       ${groupsRes.error ? html`<${ErrorBox} error=${groupsRes.error} onRetry=${groupsRes.reload} />` : html`<${Loading} />`}</div>`;
   }
 
-  const adminTitle = adminDenied ? 'Needs admin rights on Throne' : undefined;
+  const adminTitle = adminDenied ? 'Needs admin rights on RebConnect' : undefined;
   const hasSubs = groups.some(g => g.subscription && !g.archived);
   const groupMenu = group ? [
     { label: 'Add group', icon: 'plus', onSelect: () => setDialog('group'), disabled: blocked || adminDenied },

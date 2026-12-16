@@ -59,14 +59,14 @@ function ModesCard({ status }) {
   const list = (routes.data && routes.data.routes) || [];
   const activeId = status.route ? status.route.id : '';
   let tunHint = '';
-  if (caps.tun === false) tunHint = 'Throne lacks the privileges Tun needs, so turning it on fails.';
-  else if (caps.tun === null || caps.tun === undefined) tunHint = 'Throne does not know yet whether it can run Tun.';
+  if (caps.tun === false) tunHint = 'RebConnect lacks the privileges Tun needs, so turning it on fails.';
+  else if (caps.tun === null || caps.tun === undefined) tunHint = 'RebConnect does not know yet whether it can run Tun.';
   return html`<section class="card" aria-labelledby="modes-title">
     <div class="card-head"><h2 id="modes-title">Modes and routing</h2>${busy === 'modes' || busy === 'route' ? html`<${Spinner} small label="Applying" />` : null}</div>
     <div class="switch-row">
       <label for="mode-tun">
         <span>Tun mode</span>
-        <small>Sends all traffic of Throne's device through Throne. Changing it restarts a running profile.</small>
+        <small>Sends all traffic of RebConnect's device through RebConnect. Changing it restarts a running profile.</small>
       </label>
       <input id="mode-tun" type="checkbox" role="switch" class="toggle" checked=${!!status.tun} disabled=${disabled}
         onChange=${e => actions.setModes({ tun: e.currentTarget.checked })} />
@@ -76,7 +76,7 @@ function ModesCard({ status }) {
     ${!caps.headless && html`<div class="switch-row">
       <label for="mode-sysproxy">
         <span>System proxy</span>
-        <small>Sets Throne's mixed inbound as the system proxy of Throne's device.</small>
+        <small>Sets RebConnect's mixed inbound as the system proxy of RebConnect's device.</small>
       </label>
       <input id="mode-sysproxy" type="checkbox" role="switch" class="toggle" checked=${!!status.system_proxy}
         disabled=${disabled} onChange=${e => actions.setModes({ system_proxy: e.currentTarget.checked })} />
@@ -93,13 +93,13 @@ function ModesCard({ status }) {
   </section>`;
 }
 
-function ThroneCard({ status }) {
+function RebConnectCard({ status }) {
   const caps = status.capabilities || {};
   const ksError = status.kill_switch === 'failed' && status.kill_switch_error
     ? KILL_SWITCH_ERRORS[status.kill_switch_error] || status.kill_switch_error : '';
   const inbound = status.inbound || {};
-  return html`<section class="card" aria-labelledby="throne-title">
-    <div class="card-head"><h2 id="throne-title">Throne</h2><span class="muted small">${status.version}</span></div>
+  return html`<section class="card" aria-labelledby="rebconnect-title">
+    <div class="card-head"><h2 id="rebconnect-title">RebConnect</h2><span class="muted small">${status.version}</span></div>
     <dl class="facts">
       <dt>Core</dt><dd>${status.core ? html`<span class="ok">Up</span>` : html`<span class="bad">Down</span>`}</dd>
       <dt>Kill switch</dt>
@@ -179,7 +179,7 @@ export function StatusView() {
       <${ConnectionCard} status=${status} />
       <${ModesCard} status=${status} />
       <${RatesCard} running=${status.state === 'running'} />
-      <${ThroneCard} status=${status} />
+      <${RebConnectCard} status=${status} />
       <${TestsCard} />
     </div>
   </div>`;

@@ -11,7 +11,7 @@ import (
 // DefaultListen is the address the gateway listens on by default.
 const DefaultListen = "127.0.0.1:9096"
 
-// ParseListen parses a listen address in the forms Throne's --api-listen takes: PORT,
+// ParseListen parses a listen address in the forms RebConnect's --api-listen takes: PORT,
 // IPv4:PORT, [IPv6]:PORT and *:PORT, which listens on every address. PORT alone means
 // 127.0.0.1. It returns the address for net.Listen and whether it is a loopback one.
 func ParseListen(text string) (addr string, loopback bool, err error) {

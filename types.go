@@ -1,19 +1,19 @@
-package throne
+package rebconnect
 
 import (
 	"encoding/json"
 	"time"
 )
 
-// Profile is a Throne profile. It never carries credentials or outbound configuration.
+// Profile is a RebConnect profile. It never carries credentials or outbound configuration.
 type Profile struct {
 	ID    int    `json:"id"`
 	Group int    `json:"group"`
 	Name  string `json:"name"`
-	// Type is Throne's profile type, such as "vless", "shadowsocks", "chain" or
+	// Type is RebConnect's profile type, such as "vless", "shadowsocks", "chain" or
 	// "autoselector".
 	Type string `json:"type"`
-	// Address is the address Throne shows; for an auto selector, the name of the group
+	// Address is the address RebConnect shows; for an auto selector, the name of the group
 	// it tracks.
 	Address string `json:"address"`
 	// LatencyMS is the last URL test: above 0 the latency in milliseconds, 0 not tested,
@@ -32,7 +32,7 @@ type Profile struct {
 	// TrafficUp and TrafficDown are the bytes sent and received through the profile.
 	TrafficUp   int64 `json:"traffic_up"`
 	TrafficDown int64 `json:"traffic_down"`
-	// Running says whether Throne runs this profile.
+	// Running says whether RebConnect runs this profile.
 	Running bool `json:"running"`
 }
 
@@ -64,11 +64,11 @@ type Route struct {
 	InUse bool `json:"in_use"`
 	// SourceGroupID is the subscription group whose updates rewrite its rules, or -1.
 	SourceGroupID int `json:"source_group_id"`
-	// Kind is RouteKindRules, RouteKindRaw or RouteKindRemote; "" from an older Throne.
+	// Kind is RouteKindRules, RouteKindRaw or RouteKindRemote; "" from an older RebConnect.
 	Kind string `json:"kind,omitempty"`
 }
 
-// UnmarshalJSON reads RouteID as -1 when a Throne without group routing leaves it out.
+// UnmarshalJSON reads RouteID as -1 when a RebConnect without group routing leaves it out.
 func (g *Group) UnmarshalJSON(data []byte) error {
 	type plain Group
 	v := plain{RouteID: -1}
@@ -79,7 +79,7 @@ func (g *Group) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// UnmarshalJSON reads SourceGroupID as -1 when a Throne without group routing leaves it out.
+// UnmarshalJSON reads SourceGroupID as -1 when a RebConnect without group routing leaves it out.
 func (r *Route) UnmarshalJSON(data []byte) error {
 	type plain Route
 	v := plain{SourceGroupID: -1}
@@ -94,7 +94,7 @@ func (r *Route) UnmarshalJSON(data []byte) error {
 const (
 	RouteKindRules  = "rules"  // structured rules
 	RouteKindRaw    = "raw"    // a route configuration written as JSON, RawRoute
-	RouteKindRemote = "remote" // structured rules that Throne downloads from RemoteURL
+	RouteKindRemote = "remote" // structured rules that RebConnect downloads from RemoteURL
 )
 
 // Outbound numbers: where a rule, or RouteDetail.DefaultOutbound, sends traffic. 0 and
@@ -137,13 +137,13 @@ type RouteDetail struct {
 	DefaultOutbound int `json:"default_outbound"`
 	// Rules are the rules in order.
 	Rules []RouteRule `json:"rules"`
-	// Simple are the simple rules as Throne's window shows them.
+	// Simple are the simple rules as RebConnect's window shows them.
 	Simple SimpleRules `json:"simple"`
 	// RawRoute is the configuration of a RouteKindRaw profile, a JSON object as text.
-	// PreventModifications makes Throne use it exactly as written.
+	// PreventModifications makes RebConnect use it exactly as written.
 	RawRoute             string `json:"raw_route"`
 	PreventModifications bool   `json:"prevent_modifications"`
-	// RemoteURL is where Throne downloads the rules of a RouteKindRemote profile, and
+	// RemoteURL is where RebConnect downloads the rules of a RouteKindRemote profile, and
 	// AutoUpdate says whether it does so in its automatic updates. RemoteUpdatedAt is the
 	// last download in Unix seconds.
 	RemoteURL       string `json:"remote_url"`
@@ -154,8 +154,8 @@ type RouteDetail struct {
 	// hops are routable too.
 	Endpoints         []int `json:"endpoints"`
 	InnerHopEndpoints []int `json:"inner_hop_endpoints"`
-	// CustomDNS says whether the routing profile uses DNS instead of Throne's DNS
-	// settings. DNS holds its own settings, or Throne's when it has none stored.
+	// CustomDNS says whether the routing profile uses DNS instead of RebConnect's DNS
+	// settings. DNS holds its own settings, or RebConnect's when it has none stored.
 	CustomDNS bool      `json:"custom_dns"`
 	DNS       *RouteDNS `json:"dns"`
 }
@@ -165,7 +165,7 @@ type RouteRule struct {
 	// Type is RuleCustom, RuleEndpoint or a simple rule type.
 	Type string `json:"type"`
 	Name string `json:"name"`
-	// Disabled says that Throne keeps the rule but leaves it out of the configuration.
+	// Disabled says that RebConnect keeps the rule but leaves it out of the configuration.
 	Disabled bool `json:"disabled"`
 	// Attributes are the values that are not at their default, by attribute name, with
 	// "action" always and "outbound" when the action uses it. A value decodes by the Kind
@@ -174,7 +174,7 @@ type RouteRule struct {
 	Attributes map[string]any `json:"attributes"`
 }
 
-// SimpleRules are the simple rules of a routing profile as Throne's window shows them: an
+// SimpleRules are the simple rules of a routing profile as RebConnect's window shows them: an
 // entry per line, such as "suffix:example.com".
 type SimpleRules struct {
 	Proxy      string `json:"proxy"`
@@ -198,8 +198,8 @@ type RouteDNS struct {
 
 // RouteSchema describes the rules of routing profiles.
 type RouteSchema struct {
-	// Attributes are the attributes a rule takes on Throne's system, in the order of
-	// Throne's rule editor.
+	// Attributes are the attributes a rule takes on RebConnect's system, in the order of
+	// RebConnect's rule editor.
 	Attributes []RuleAttribute `json:"attributes"`
 	// RuleTypes are the values of RouteRule.Type.
 	RuleTypes []string `json:"rule_types"`
@@ -244,7 +244,7 @@ const (
 	StateStopping   = "stopping"
 )
 
-// Status is Throne's state.
+// Status is RebConnect's state.
 type Status struct {
 	// State is StateIdle, StateConnecting, StateRunning or StateStopping.
 	State string `json:"state"`
@@ -256,11 +256,11 @@ type Status struct {
 	Tun         bool `json:"tun"`
 	SystemProxy bool `json:"system_proxy"`
 	// TunConflict is nil, or why Tun cannot be turned on because something else on this
-	// computer holds what Tun needs: one Throne at a time can run Tun on a computer.
-	// Headless Throne reports the throne-tun interface of another Throne, an interface that
-	// holds the address of its Tun, or its DNS port taken while no profile runs. A Throne
-	// with a window reports a headless Throne that runs on the same computer (Linux and
-	// macOS). It is nil while this Throne runs Tun itself. The text is for people and may
+	// computer holds what Tun needs: one RebConnect at a time can run Tun on a computer.
+	// Headless RebConnect reports the rebconnect-tun interface of another RebConnect, an interface that
+	// holds the address of its Tun, or its DNS port taken while no profile runs. A RebConnect
+	// with a window reports a headless RebConnect that runs on the same computer (Linux and
+	// macOS). It is nil while this RebConnect runs Tun itself. The text is for people and may
 	// be translated; turning Tun on meanwhile fails with CodeTunConflict.
 	TunConflict *string `json:"tun_conflict"`
 	// Route is the routing profile in use: the running profile's, which its group can choose,
@@ -271,71 +271,71 @@ type Status struct {
 	// KillSwitchError is nil unless KillSwitch is "failed"; then why: "privilege", "unsupported",
 	// "config", "overridden" (headless --no-kill-switch), "tampered", "crash", "timeout" or "internal".
 	KillSwitchError *string `json:"kill_switch_error"`
-	// Core says whether Throne's core process is up.
+	// Core says whether RebConnect's core process is up.
 	Core bool `json:"core"`
-	// Inbound is Throne's mixed (SOCKS and HTTP) proxy inbound.
+	// Inbound is RebConnect's mixed (SOCKS and HTTP) proxy inbound.
 	Inbound Inbound `json:"inbound"`
-	// Version is Throne's version.
+	// Version is RebConnect's version.
 	Version string `json:"version"`
-	// Capabilities say what this Throne can do.
+	// Capabilities say what this RebConnect can do.
 	Capabilities Capabilities `json:"capabilities"`
 	// RestartNeeded says that changes, such as settings, wait for the running profile to
 	// restart. Connect with Restart applies them.
 	RestartNeeded bool `json:"restart_needed"`
-	// Degraded is "", or why Throne cannot work as set up: DegradedCoreUnavailable or
-	// DegradedKillSwitchFailed, and in headless Throne also the other Degraded values.
+	// Degraded is "", or why RebConnect cannot work as set up: DegradedCoreUnavailable or
+	// DegradedKillSwitchFailed, and in headless RebConnect also the other Degraded values.
 	// Take a value that is not among them as degraded too.
 	Degraded string `json:"degraded"`
 }
 
-// Values of Status.Degraded. Throne reports the first that applies, in this order. Only
-// headless Throne (Capabilities.Headless) reports those marked headless.
+// Values of Status.Degraded. RebConnect reports the first that applies, in this order. Only
+// headless RebConnect (Capabilities.Headless) reports those marked headless.
 const (
-	DegradedCoreGaveUp          = "core_gave_up"          // headless: the core kept failing; Throne exits with status 70, or stays up after three starts without a working core
+	DegradedCoreGaveUp          = "core_gave_up"          // headless: the core kept failing; RebConnect exits with status 70, or stays up after three starts without a working core
 	DegradedCoreUnavailable     = "core_unavailable"      // the core process is not up
 	DegradedKillSwitchFailed    = "kill_switch_failed"    // the kill switch is on and failed
-	DegradedAPIUnavailable      = "api_unavailable"       // headless: the Throne API is on but does not listen; only Throne --health shows it
+	DegradedAPIUnavailable      = "api_unavailable"       // headless: the RebConnect API is on but does not listen; only RebConnect --health shows it
 	DegradedTunUnavailable      = "tun_unavailable"       // headless: Tun could not come back at the start, so the profile did not start
 	DegradedResumeSuppressed    = "resume_suppressed"     // headless: the profile to resume stopped early three starts in a row
 	DegradedVPNAuthFailed       = "vpn_auth_failed"       // headless: a VPN server rejected the profile's credentials
-	DegradedVPNChallengePending = "vpn_challenge_pending" // headless: a VPN server asks for an answer Throne cannot give
+	DegradedVPNChallengePending = "vpn_challenge_pending" // headless: a VPN server asks for an answer RebConnect cannot give
 )
 
-// Error codes that only headless Throne returns.
+// Error codes that only headless RebConnect returns.
 const (
-	CodeSystemProxyUnsupported = "system_proxy_unsupported" // 409: headless Throne never sets the system proxy
-	CodeStarting               = "starting"                 // 503: Throne has not finished starting; try again
+	CodeSystemProxyUnsupported = "system_proxy_unsupported" // 409: headless RebConnect never sets the system proxy
+	CodeStarting               = "starting"                 // 503: RebConnect has not finished starting; try again
 )
 
 // CodeTunConflict is the 409 that turning Tun on gets while something else on this
-// computer holds what Tun needs, such as the Tun of another Throne; Status.TunConflict
-// says what. A Throne with a window returns it while a headless Throne runs on the same
+// computer holds what Tun needs, such as the Tun of another RebConnect; Status.TunConflict
+// says what. A RebConnect with a window returns it while a headless RebConnect runs on the same
 // computer.
 const CodeTunConflict = "tun_conflict"
 
-// Capabilities say what a Throne can do.
+// Capabilities say what a RebConnect can do.
 type Capabilities struct {
-	// Tun says whether Throne can run Tun, as far as it knows without asking, or is set
+	// Tun says whether RebConnect can run Tun, as far as it knows without asking, or is set
 	// not to ask for privileges. On Linux and macOS the core checks its own privileges
 	// each time it starts. On Linux it needs to run as root or with the capabilities Tun
 	// needs, CAP_NET_ADMIN in effect and /dev/net/tun, so a root container without
 	// NET_ADMIN or the tun device gets false. On macOS it needs to run as root (a
-	// setuid-root core), and on Windows Throne needs to be elevated. Tun is nil while
-	// Throne does not know yet: on Linux and macOS, before the core connects or while
-	// its check runs. Throne --check names what is missing.
+	// setuid-root core), and on Windows RebConnect needs to be elevated. Tun is nil while
+	// RebConnect does not know yet: on Linux and macOS, before the core connects or while
+	// its check runs. RebConnect --check names what is missing.
 	Tun *bool `json:"tun"`
 	// KillSwitch says whether the kill switch works here. It needs a core that runs as
 	// root with CAP_NET_ADMIN on Linux, one that runs as root on macOS, and an elevated
-	// Throne on Windows. Until the core has answered its check, KillSwitch only says
+	// RebConnect on Windows. Until the core has answered its check, KillSwitch only says
 	// whether this system supports the kill switch.
 	KillSwitch bool `json:"kill_switch"`
-	// Headless says whether Throne runs without a window (Throne --headless). Headless
-	// Throne asks nothing: it never sets the system proxy (CodeSystemProxyUnsupported),
+	// Headless says whether RebConnect runs without a window (RebConnect --headless). Headless
+	// RebConnect asks nothing: it never sets the system proxy (CodeSystemProxyUnsupported),
 	// answers CodeStarting until it has started, and reports more Degraded values.
 	Headless bool `json:"headless"`
 }
 
-// Inbound is Throne's mixed proxy inbound.
+// Inbound is RebConnect's mixed proxy inbound.
 type Inbound struct {
 	Enabled bool   `json:"enabled"`
 	Address string `json:"address"`
@@ -347,9 +347,9 @@ type TestKind string
 
 // Test kinds.
 const (
-	TestLatency TestKind = "latency" // Throne's URL test
+	TestLatency TestKind = "latency" // RebConnect's URL test
 	TestIP      TestKind = "ip"      // exit IP test
-	TestSpeed   TestKind = "speed"   // speed test, in the mode set in Throne
+	TestSpeed   TestKind = "speed"   // speed test, in the mode set in RebConnect
 )
 
 // Values of Job.State.
@@ -414,7 +414,7 @@ type TrafficItem struct {
 type Connections struct {
 	// Running says whether a profile runs; without one, Connections is empty.
 	Running bool `json:"running"`
-	// UpdatedAt is when Throne took the list, in milliseconds since the epoch; 0 before it
+	// UpdatedAt is when RebConnect took the list, in milliseconds since the epoch; 0 before it
 	// took one.
 	UpdatedAt int64 `json:"updated_at"`
 	// Connections are the open ones, then the closed ones, each newest first; at most 2000.
@@ -432,7 +432,7 @@ type Connection struct {
 	Network  string `json:"network"`
 	Protocol string `json:"protocol"`
 	// Source is the client's address, ip:port, or "" when unknown. SourceName is what
-	// Throne shows: "Local" for Throne's device, else the client's IP address.
+	// RebConnect shows: "Local" for RebConnect's device, else the client's IP address.
 	Source     string `json:"source"`
 	SourceName string `json:"source_name"`
 	// Destination is the address the connection goes to, ip:port, and Domain its domain.
@@ -464,9 +464,9 @@ const (
 	WarpMASQUE    = "masque"
 )
 
-// Warp is the state of Throne's built-in Cloudflare WARP. It holds no keys.
+// Warp is the state of RebConnect's built-in Cloudflare WARP. It holds no keys.
 type Warp struct {
-	// Enabled is Enable Warp in Throne's routing settings.
+	// Enabled is Enable Warp in RebConnect's routing settings.
 	Enabled bool `json:"enabled"`
 	// Mode is WarpWireGuard, WarpAmnezia or WarpMASQUE.
 	Mode string `json:"mode"`
@@ -492,7 +492,7 @@ type WarpChange struct {
 }
 
 // Values of State in the response of a management request whose wait ended first; the
-// work carries on in Throne. DeleteGroup and DeleteProfiles use StateStopping.
+// work carries on in RebConnect. DeleteGroup and DeleteProfiles use StateStopping.
 const (
 	StateQueued      = "queued"      // Import
 	StateUpdating    = "updating"    // UpdateRuleSets
@@ -504,7 +504,7 @@ const (
 type ImportResult struct {
 	// Group is the group the profiles went into.
 	Group int `json:"group"`
-	// State is StateQueued when the wait ended first: the import carries on in Throne and
+	// State is StateQueued when the wait ended first: the import carries on in RebConnect and
 	// the other fields are empty. Otherwise it is "".
 	State string `json:"state,omitempty"`
 	// Imported is how many profiles were added, and ProfileIDs are their IDs.
@@ -546,7 +546,7 @@ type UpdateResult struct {
 	OK    bool   `json:"ok"`
 	Error string `json:"error,omitempty"`
 	// Added, Updated and Removed count the profiles the update added, changed and
-	// removed. Kept counts those the subscription no longer lists that Throne kept
+	// removed. Kept counts those the subscription no longer lists that RebConnect kept
 	// because they are in use, such as the running profile.
 	Added   int `json:"added"`
 	Updated int `json:"updated"`
@@ -558,7 +558,7 @@ type UpdateResult struct {
 type GroupResult struct {
 	Group Group `json:"group"`
 	// Update is nil when no update ran, or when the wait ended first: the update then
-	// carries on in Throne.
+	// carries on in RebConnect.
 	Update *UpdateResult `json:"update"`
 }
 
@@ -582,7 +582,7 @@ type Deletion struct {
 	// Deleted is the group's ID for DeleteGroup, the number of profiles for
 	// DeleteProfiles.
 	Deleted int `json:"deleted"`
-	// State is StateStopping when the wait ended while Throne stopped the running
+	// State is StateStopping when the wait ended while RebConnect stopped the running
 	// profile: the delete follows the stop. Otherwise it is "".
 	State string `json:"state,omitempty"`
 }
@@ -602,7 +602,7 @@ type ProfileConfig struct {
 	ID   int    `json:"id"`
 	Type string `json:"type"`
 	Name string `json:"name"`
-	// Outbound is the configuration as Throne stores it: a JSON object whose fields depend
+	// Outbound is the configuration as RebConnect stores it: a JSON object whose fields depend
 	// on Type.
 	Outbound json.RawMessage `json:"outbound"`
 	// Link is the profile's share link, "" for a type without one.
@@ -625,7 +625,7 @@ type ProfileChange struct {
 
 // RuleSetUpdate is the outcome of UpdateRuleSets.
 type RuleSetUpdate struct {
-	// State is StateUpdating when the wait ended first: the update carries on in Throne
+	// State is StateUpdating when the wait ended first: the update carries on in RebConnect
 	// and the other fields are empty. Otherwise it is "".
 	State string `json:"state,omitempty"`
 	// Updated counts the rule-sets the core downloaded again.
@@ -643,7 +643,7 @@ type RuleSetFailure struct {
 type GeoAsset struct {
 	// Name is the file name, such as "geoip.dat".
 	Name string `json:"name"`
-	// URL is where Throne downloads the file from.
+	// URL is where RebConnect downloads the file from.
 	URL string `json:"url"`
 	// Present says whether the file exists. Size and UpdatedAt, when it last changed in
 	// Unix seconds, are 0 when it does not.
@@ -655,7 +655,7 @@ type GeoAsset struct {
 // GeoUpdate is the outcome of UpdateGeoAssets.
 type GeoUpdate struct {
 	// State is StateDownloading when the wait ended first: the downloads carry on in
-	// Throne and Files is nil. Otherwise it is "".
+	// RebConnect and Files is nil. Otherwise it is "".
 	State string          `json:"state,omitempty"`
 	Files []GeoFileResult `json:"files"`
 }
@@ -693,29 +693,29 @@ type BackupInfo struct {
 
 // Values of RestoreUpload.State.
 const (
-	UploadUploading  = "uploading"  // Throne waits for more chunks
-	UploadInspecting = "inspecting" // Throne checks the archive
+	UploadUploading  = "uploading"  // RebConnect waits for more chunks
+	UploadInspecting = "inspecting" // RebConnect checks the archive
 	UploadComplete   = "complete"   // the archive is checked; Archive describes it
-	UploadFailed     = "failed"     // Throne refused the archive; Error says why
+	UploadFailed     = "failed"     // RebConnect refused the archive; Error says why
 )
 
 // RestoreUpload is a backup archive uploaded for a restore.
 type RestoreUpload struct {
 	ID int `json:"id"`
-	// Size is the archive's size in bytes, and Received how many of them Throne has.
+	// Size is the archive's size in bytes, and Received how many of them RebConnect has.
 	Size     int64 `json:"size"`
 	Received int64 `json:"received"`
 	// State is UploadUploading, UploadInspecting, UploadComplete or UploadFailed.
 	State string `json:"state"`
-	// Archive is the archive as Throne read it, once State is UploadComplete.
+	// Archive is the archive as RebConnect read it, once State is UploadComplete.
 	Archive *Archive `json:"archive"`
-	// Error is why Throne refused the archive, when State is UploadFailed.
+	// Error is why RebConnect refused the archive, when State is UploadFailed.
 	Error string `json:"error,omitempty"`
 }
 
 // Archive describes a backup archive.
 type Archive struct {
-	// CreatedAt is when the archive was made, as Throne wrote it: local time without a
+	// CreatedAt is when the archive was made, as RebConnect wrote it: local time without a
 	// time zone, for people to read.
 	CreatedAt string `json:"created_at"`
 	// Platform is the system that made it: "winnt", "linux" or "darwin".
@@ -726,16 +726,16 @@ type Archive struct {
 
 // RestoreResult is the outcome of ApplyRestore.
 type RestoreResult struct {
-	// State is StateApplying when the wait ended first: the restore carries on in Throne
+	// State is StateApplying when the wait ended first: the restore carries on in RebConnect
 	// and the other fields are empty. Otherwise it is "".
 	State string `json:"state,omitempty"`
 	// Restored are the parts that were replaced.
 	Restored []string `json:"restored"`
-	// SkippedRules counts the routing rules of the archive that this Throne could not
+	// SkippedRules counts the routing rules of the archive that this RebConnect could not
 	// read.
 	SkippedRules int `json:"skipped_rules"`
-	// Restarting says that Throne restarts now. It is false when the wait ended first:
-	// the restore then carries on in Throne.
+	// Restarting says that RebConnect restarts now. It is false when the wait ended first:
+	// the restore then carries on in RebConnect.
 	Restarting bool `json:"restarting"`
 }
 
@@ -748,10 +748,10 @@ const (
 	TopicSettings = "settings" // settings changed
 )
 
-// Events says what changed in Throne (GET /v1/events). The topics are hints: read what
+// Events says what changed in RebConnect (GET /v1/events). The topics are hints: read what
 // they name again.
 type Events struct {
-	// Instance names this run of Throne; a restarted Throne has a new one.
+	// Instance names this run of RebConnect; a restarted RebConnect has a new one.
 	Instance string `json:"instance"`
 	// Cursor is the After of the next EventsQuery.
 	Cursor int64 `json:"cursor"`
@@ -767,45 +767,45 @@ type EventsQuery struct {
 	// value asks for every topic.
 	Instance string
 	After    int64
-	// Wait makes Throne hold the request up to this long while nothing has changed; 0
-	// answers at once. Throne takes whole seconds, at most 300.
+	// Wait makes RebConnect hold the request up to this long while nothing has changed; 0
+	// answers at once. RebConnect takes whole seconds, at most 300.
 	Wait time.Duration
 }
 
-// LogLine is a line of Throne's log.
+// LogLine is a line of RebConnect's log.
 type LogLine struct {
-	// Seq numbers the lines of one run of Throne from 1.
+	// Seq numbers the lines of one run of RebConnect from 1.
 	Seq int64 `json:"seq"`
-	// Time is when Throne logged the line, in Unix seconds.
+	// Time is when RebConnect logged the line, in Unix seconds.
 	Time int64  `json:"time"`
 	Text string `json:"text"`
 }
 
-// Logs is a page of Throne's log (GET /v1/logs).
+// Logs is a page of RebConnect's log (GET /v1/logs).
 type Logs struct {
-	// Instance names this run of Throne; a restarted Throne has a new one.
+	// Instance names this run of RebConnect; a restarted RebConnect has a new one.
 	Instance string `json:"instance"`
 	// Cursor is the After of the next LogQuery: the Seq of the last line in Lines, or the
 	// query's After when Lines is empty.
 	Cursor int64 `json:"cursor"`
 	// More says that more lines follow Cursor already: the Limit cut this page short.
 	More bool `json:"more"`
-	// Dropped counts the lines after the query's After that Throne no longer keeps.
+	// Dropped counts the lines after the query's After that RebConnect no longer keeps.
 	Dropped int64     `json:"dropped"`
 	Lines   []LogLine `json:"lines"`
 }
 
-// LogQuery selects lines of Throne's log.
+// LogQuery selects lines of RebConnect's log.
 type LogQuery struct {
 	// Instance and After are the Instance and Cursor of an earlier Logs, for the lines
 	// after it. Without Instance, or with one of an earlier run, Logs returns the newest
 	// lines.
 	Instance string
 	After    int64
-	// Limit caps the lines; 0 means Throne's default of 200. Throne returns at most 1000.
+	// Limit caps the lines; 0 means RebConnect's default of 200. RebConnect returns at most 1000.
 	Limit int
-	// Wait makes Throne hold the request up to this long while no line follows After; 0
-	// answers at once. It applies only with Instance. Throne takes whole seconds, at
+	// Wait makes RebConnect hold the request up to this long while no line follows After; 0
+	// answers at once. It applies only with Instance. RebConnect takes whole seconds, at
 	// most 300.
 	Wait time.Duration
 }

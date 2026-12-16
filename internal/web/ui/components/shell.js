@@ -47,9 +47,9 @@ export function Header() {
   const state = status ? status.state : 'unknown';
   const running = state === 'running';
   return html`<header class="topbar">
-    <a class="brand" href="#/status" aria-label="Throne: status">
+    <a class="brand" href="#/status" aria-label="RebConnect: status">
       <img src="icon.svg" alt="" width="26" height="26" />
-      <span class="brand-name">Throne</span>
+      <span class="brand-name">RebConnect</span>
     </a>
     <div class="conn" aria-live="polite">
       <span class=${`state-dot ${state}`} aria-hidden="true"></span>
@@ -97,20 +97,20 @@ function Banner({ kind, icon = 'alert', children, action, onDismiss }) {
 }
 
 const UNAVAILABLE_TEXT = {
-  restarting: 'Throne is restarting…',
-  starting: 'Throne is starting…',
-  exiting: 'Throne is shutting down…',
+  restarting: 'RebConnect is restarting…',
+  starting: 'RebConnect is starting…',
+  exiting: 'RebConnect is shutting down…',
 };
 
-export const THRONE_DOWN_TEXT = {
-  throne_unreachable: 'Throne is not reachable. Retrying…',
-  throne_timeout: 'Throne does not answer. Retrying…',
-  throne_rejected: 'Throne refuses the web UI: the API key is probably wrong, or Throne blocks this address for a minute after failed attempts.',
+export const REBCONNECT_DOWN_TEXT = {
+  rebconnect_unreachable: 'RebConnect is not reachable. Retrying…',
+  rebconnect_timeout: 'RebConnect does not answer. Retrying…',
+  rebconnect_rejected: 'RebConnect refuses the web UI: the API key is probably wrong, or RebConnect blocks this address for a minute after failed attempts.',
 };
 
 export function Banners() {
   const gatewayLost = useStore(s => s.gatewayLost);
-  const throne = useStore(s => s.throne);
+  const rebconnect = useStore(s => s.rebconnect);
   const unavailable = useStore(s => s.unavailable);
   const status = useStore(s => s.status);
   const adminDenied = useStore(s => s.adminDenied);
@@ -120,20 +120,20 @@ export function Banners() {
   const out = [];
   if (gatewayLost) {
     out.push(html`<${Banner} key="gw" kind="bad">Lost the connection to the web UI server. Reconnecting…<//>`);
-  } else if (!throne.reachable) {
-    const transient = !!UNAVAILABLE_TEXT[throne.code];
-    out.push(html`<${Banner} key="throne" kind=${transient ? 'warn' : 'bad'} icon=${transient ? 'refresh' : 'alert'}>
-      <strong>${THRONE_DOWN_TEXT[throne.code] || UNAVAILABLE_TEXT[throne.code] || THRONE_DOWN_TEXT.throne_unreachable}</strong>
-      ${throne.message && html`<span>${throne.message}</span>`}
+  } else if (!rebconnect.reachable) {
+    const transient = !!UNAVAILABLE_TEXT[rebconnect.code];
+    out.push(html`<${Banner} key="rebconnect" kind=${transient ? 'warn' : 'bad'} icon=${transient ? 'refresh' : 'alert'}>
+      <strong>${REBCONNECT_DOWN_TEXT[rebconnect.code] || UNAVAILABLE_TEXT[rebconnect.code] || REBCONNECT_DOWN_TEXT.rebconnect_unreachable}</strong>
+      ${rebconnect.message && html`<span>${rebconnect.message}</span>`}
     <//>`);
   }
-  if (unavailable && throne.reachable && !gatewayLost) {
+  if (unavailable && rebconnect.reachable && !gatewayLost) {
     out.push(html`<${Banner} key="unavail" kind="warn" icon="refresh">
-      <strong>${UNAVAILABLE_TEXT[unavailable.code] || 'Throne is not ready.'}</strong>
-      <span>The page carries on once Throne answers again.</span>
+      <strong>${UNAVAILABLE_TEXT[unavailable.code] || 'RebConnect is not ready.'}</strong>
+      <span>The page carries on once RebConnect answers again.</span>
     <//>`);
   }
-  if (status && throne.reachable && !unavailable && !gatewayLost) {
+  if (status && rebconnect.reachable && !unavailable && !gatewayLost) {
     if (status.degraded) {
       const ks = status.degraded === 'kill_switch_failed' && status.kill_switch_error
         ? KILL_SWITCH_ERRORS[status.kill_switch_error] || status.kill_switch_error : '';
@@ -141,7 +141,7 @@ export function Banners() {
         ? html`<button type="button" class="btn small" disabled=${blocked || !!busy} onClick=${() => actions.setModes({ tun: false })}>Turn Tun off</button>`
         : null;
       out.push(html`<${Banner} key="degraded" kind="bad" action=${tunAction}>
-        <strong>${DEGRADED[status.degraded] || `Throne is degraded (${status.degraded}).`}</strong>
+        <strong>${DEGRADED[status.degraded] || `RebConnect is degraded (${status.degraded}).`}</strong>
         ${ks && html`<span>${ks}</span>`}
       <//>`);
     }
@@ -169,8 +169,8 @@ export function RestartOverlay() {
     <div class="overlay-card">
       <${Spinner} />
       <h2 id="restart-title">${wait.title}</h2>
-      <p id="restart-desc" class="muted">The page carries on when Throne answers again. ${formatDuration(elapsed)}</p>
-      ${slow && html`<p class="small">This takes longer than expected. A headless Throne that exits to restart needs its service manager or container to start it again.</p>`}
+      <p id="restart-desc" class="muted">The page carries on when RebConnect answers again. ${formatDuration(elapsed)}</p>
+      ${slow && html`<p class="small">This takes longer than expected. A headless RebConnect that exits to restart needs its service manager or container to start it again.</p>`}
       ${slow && html`<button type="button" class="btn" onClick=${dismissRestartWait}>Stop waiting</button>`}
     </div>
   </div>`;

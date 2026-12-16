@@ -1,4 +1,4 @@
-package fakethrone_test
+package fakerebconnect_test
 
 import (
 	"bytes"
@@ -8,52 +8,52 @@ import (
 	"testing"
 	"time"
 
-	throne "github.com/throneproj/Throne-api"
-	"github.com/throneproj/Throne-api/internal/fakethrone"
+	rebconnect "github.com/ppouria/rebconnect-api"
+	"github.com/ppouria/rebconnect-api/internal/fakerebconnect"
 )
 
 // A key from spec/vectors/v1.json.
 const testKey = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
 
 func TestFake(t *testing.T) {
-	s, err := fakethrone.Start("127.0.0.1:0", fakethrone.Config{Key: testKey, Seed: 7})
+	s, err := fakerebconnect.Start("127.0.0.1:0", fakerebconnect.Config{Key: testKey, Seed: 7})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { s.Close() })
-	key, err := throne.ParseKey(testKey)
+	key, err := rebconnect.ParseKey(testKey)
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := throne.New(s.Addr(), key)
+	c := rebconnect.New(s.Addr(), key)
 	ctx := t.Context()
 
 	st, err := c.Status(ctx)
-	if err != nil || st.State != throne.StateRunning || st.Profile == nil || !st.Capabilities.Headless {
+	if err != nil || st.State != rebconnect.StateRunning || st.Profile == nil || !st.Capabilities.Headless {
 		t.Fatalf("Status = %+v, %v", st, err)
 	}
-	ev, err := c.Events(ctx, throne.EventsQuery{})
-	all := []string{throne.TopicStatus, throne.TopicGroups, throne.TopicProfiles, throne.TopicTests, throne.TopicSettings}
+	ev, err := c.Events(ctx, rebconnect.EventsQuery{})
+	all := []string{rebconnect.TopicStatus, rebconnect.TopicGroups, rebconnect.TopicProfiles, rebconnect.TopicTests, rebconnect.TopicSettings}
 	if err != nil || len(ev.Instance) != 16 || !reflect.DeepEqual(ev.Changes, all) {
 		t.Fatalf("Events = %+v, %v", ev, err)
 	}
-	logs, err := c.Logs(ctx, throne.LogQuery{Limit: 2})
+	logs, err := c.Logs(ctx, rebconnect.LogQuery{Limit: 2})
 	if err != nil || logs.Instance != ev.Instance || len(logs.Lines) != 2 || logs.Lines[1].Seq != logs.Cursor {
 		t.Fatalf("Logs = %+v, %v", logs, err)
 	}
 
 	go func() {
 		time.Sleep(300 * time.Millisecond)
-		if _, err := c.Disconnect(ctx, throne.NoWait()); err != nil {
+		if _, err := c.Disconnect(ctx, rebconnect.NoWait()); err != nil {
 			t.Errorf("Disconnect: %v", err)
 		}
 	}()
-	held, err := c.Events(ctx, throne.EventsQuery{Instance: ev.Instance, After: ev.Cursor, Wait: 10 * time.Second})
-	if err != nil || held.Cursor <= ev.Cursor || !slices.Contains(held.Changes, throne.TopicStatus) {
+	held, err := c.Events(ctx, rebconnect.EventsQuery{Instance: ev.Instance, After: ev.Cursor, Wait: 10 * time.Second})
+	if err != nil || held.Cursor <= ev.Cursor || !slices.Contains(held.Changes, rebconnect.TopicStatus) {
 		t.Fatalf("held Events = %+v, %v", held, err)
 	}
 	found := false
-	for q := (throne.LogQuery{Instance: logs.Instance, After: logs.Cursor, Wait: 10 * time.Second}); !found; {
+	for q := (rebconnect.LogQuery{Instance: logs.Instance, After: logs.Cursor, Wait: 10 * time.Second}); !found; {
 		next, err := c.Logs(ctx, q)
 		if err != nil || next.Instance != logs.Instance {
 			t.Fatalf("held Logs = %+v, %v", next, err)
@@ -65,21 +65,21 @@ func TestFake(t *testing.T) {
 	}
 
 	on := true
-	if _, err := c.SetModes(ctx, throne.Modes{SystemProxy: &on}); throne.ErrorCode(err) != throne.CodeSystemProxyUnsupported {
+	if _, err := c.SetModes(ctx, rebconnect.Modes{SystemProxy: &on}); rebconnect.ErrorCode(err) != rebconnect.CodeSystemProxyUnsupported {
 		t.Errorf("system proxy on: %v", err)
 	}
-	res, err := c.Import(ctx, throne.ImportSource{Text: "vless://id@a.example.com:443#A\ntrojan://pw@b.example.com\njunk"})
+	res, err := c.Import(ctx, rebconnect.ImportSource{Text: "vless://id@a.example.com:443#A\ntrojan://pw@b.example.com\njunk"})
 	if err != nil || res.Imported != 2 || res.Failed != 1 || res.Warned != 1 || len(res.Issues) != 2 {
 		t.Errorf("Import = %+v, %v", res, err)
 	}
 
 	var archive bytes.Buffer
-	info, err := c.Backup(ctx, &archive, []string{throne.PartProfiles, throne.PartSettings})
+	info, err := c.Backup(ctx, &archive, []string{rebconnect.PartProfiles, rebconnect.PartSettings})
 	if err != nil || !bytes.HasPrefix(archive.Bytes(), []byte("THRN")) || !slices.Equal(info.Parts, []string{"profiles", "settings"}) {
 		t.Fatalf("Backup = %+v, %v", info, err)
 	}
 	up, err := c.UploadRestore(ctx, bytes.NewReader(archive.Bytes()))
-	if err != nil || up.State != throne.UploadComplete || !slices.Equal(up.Archive.Parts, info.Parts) {
+	if err != nil || up.State != rebconnect.UploadComplete || !slices.Equal(up.Archive.Parts, info.Parts) {
 		t.Fatalf("UploadRestore = %+v, %v", up, err)
 	}
 	if err := c.CancelRestore(ctx, up.ID); err != nil {

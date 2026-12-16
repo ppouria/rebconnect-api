@@ -1,4 +1,4 @@
-package throne
+package rebconnect
 
 import (
 	"bytes"
@@ -11,12 +11,12 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"github.com/throneproj/Throne-api/internal/wire"
+	"github.com/ppouria/rebconnect-api/internal/wire"
 )
 
-const keyFormat = "want the 43-character base64url text that Throne shows"
+const keyFormat = "want the 43-character base64url text that RebConnect shows"
 
-// Key is a Throne API key. Printing a Key, or a value that holds one, never reveals it.
+// Key is a RebConnect API key. Printing a Key, or a value that holds one, never reveals it.
 type Key struct {
 	// fmt prints a func as an address and never follows it, even where it cannot call
 	// Format; a pointer would be followed for some verbs.
@@ -24,32 +24,32 @@ type Key struct {
 }
 
 // ParseKey parses a key in its text form: base64url without padding, 43 characters, as
-// Throne shows and copies it. Surrounding whitespace is ignored.
+// RebConnect shows and copies it. Surrounding whitespace is ignored.
 func ParseKey(text string) (Key, error) {
 	k, ok := parseKey(text)
 	if !ok {
-		return Key{}, errors.New("throne: invalid key: " + keyFormat)
+		return Key{}, errors.New("rebconnect: invalid key: " + keyFormat)
 	}
 	return k, nil
 }
 
-// ReadKeyFile reads a key in its text form from a file. As Throne does, it reads the file
+// ReadKeyFile reads a key in its text form from a file. As RebConnect does, it reads the file
 // as UTF-8, or as UTF-16 or UTF-32 when it starts with their byte order mark, which
 // Windows PowerShell writes.
 func ReadKeyFile(name string) (Key, error) {
 	b, err := os.ReadFile(name)
 	if err != nil {
-		return Key{}, fmt.Errorf("throne: read key: %w", err)
+		return Key{}, fmt.Errorf("rebconnect: read key: %w", err)
 	}
 	k, ok := parseKey(decodeKeyText(b))
 	if !ok {
-		return Key{}, fmt.Errorf("throne: invalid key in %s: %s", name, keyFormat)
+		return Key{}, fmt.Errorf("rebconnect: invalid key in %s: %s", name, keyFormat)
 	}
 	return k, nil
 }
 
-// decodeKeyText checks the byte order marks in Throne's order, so FF FE 00 00 is UTF-32LE
-// rather than UTF-16LE. Like Throne, it drops a partial UTF-16 or UTF-32 unit at the end.
+// decodeKeyText checks the byte order marks in RebConnect's order, so FF FE 00 00 is UTF-32LE
+// rather than UTF-16LE. Like RebConnect, it drops a partial UTF-16 or UTF-32 unit at the end.
 func decodeKeyText(b []byte) string {
 	switch {
 	case bytes.HasPrefix(b, []byte{0x00, 0x00, 0xFE, 0xFF}):
@@ -106,5 +106,5 @@ func (k Key) bytes() *[wire.KeySize]byte {
 
 // Format prints a placeholder instead of the key, whatever the verb.
 func (Key) Format(f fmt.State, _ rune) {
-	io.WriteString(f, "throne.Key(redacted)")
+	io.WriteString(f, "rebconnect.Key(redacted)")
 }

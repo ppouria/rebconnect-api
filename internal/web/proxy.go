@@ -7,26 +7,26 @@ import (
 	"net/url"
 	"strings"
 
-	throne "github.com/throneproj/Throne-api"
+	rebconnect "github.com/ppouria/rebconnect-api"
 )
 
-// handleProxy passes /api/v1/<rest> to Throne's /v1/<rest>.
+// handleProxy passes /api/v1/<rest> to RebConnect's /v1/<rest>.
 func (s *Server) handleProxy(w http.ResponseWriter, r *http.Request, _ *session) {
 	switch r.Method {
 	case http.MethodGet, http.MethodPost, http.MethodPut, http.MethodDelete:
 	default:
 		w.Header().Set("Allow", "GET, POST, PUT, DELETE")
-		writeError(w, http.StatusMethodNotAllowed, throne.CodeMethodNotAllowed, "Use GET, POST, PUT or DELETE")
+		writeError(w, http.StatusMethodNotAllowed, rebconnect.CodeMethodNotAllowed, "Use GET, POST, PUT or DELETE")
 		return
 	}
 	rest, ok := strings.CutPrefix(r.URL.EscapedPath(), "/api/v1/")
 	if !ok || !validRest(rest) {
-		writeError(w, http.StatusBadRequest, throne.CodeBadRequest, "Invalid path")
+		writeError(w, http.StatusBadRequest, rebconnect.CodeBadRequest, "Invalid path")
 		return
 	}
 	values, err := parseQuery(r.URL.RawQuery)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, throne.CodeBadRequest, "Invalid query string")
+		writeError(w, http.StatusBadRequest, rebconnect.CodeBadRequest, "Invalid query string")
 		return
 	}
 	if r.Method == http.MethodGet {
@@ -45,7 +45,7 @@ func (s *Server) handleProxy(w http.ResponseWriter, r *http.Request, _ *session)
 		}
 		if b = bytes.TrimSpace(b); len(b) > 0 {
 			if !json.Valid(b) {
-				writeError(w, http.StatusBadRequest, throne.CodeBadRequest, "The body is not valid JSON")
+				writeError(w, http.StatusBadRequest, rebconnect.CodeBadRequest, "The body is not valid JSON")
 				return
 			}
 			body = json.RawMessage(b)
@@ -55,11 +55,11 @@ func (s *Server) handleProxy(w http.ResponseWriter, r *http.Request, _ *session)
 	if !s.acquire(r.Context(), change) {
 		return
 	}
-	resp, err := s.throne.Send(r.Context(), r.Method, "/v1/"+rest, query, body)
+	resp, err := s.rebconnect.Send(r.Context(), r.Method, "/v1/"+rest, query, body)
 	s.release(change)
 	if err != nil {
 		if r.Context().Err() == nil {
-			s.writeThroneError(w, err)
+			s.writeRebConnectError(w, err)
 		}
 		return
 	}
@@ -72,7 +72,7 @@ func (s *Server) handleProxy(w http.ResponseWriter, r *http.Request, _ *session)
 	w.Write(out)
 }
 
-// validRest accepts the rest of a Throne path: segments of letters, digits and -._~,
+// validRest accepts the rest of a RebConnect path: segments of letters, digits and -._~,
 // none of them empty, . or ..
 func validRest(rest string) bool {
 	if rest == "" {

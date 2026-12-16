@@ -21,7 +21,7 @@ import (
 	"testing"
 	"time"
 
-	throne "github.com/throneproj/Throne-api"
+	rebconnect "github.com/ppouria/rebconnect-api"
 )
 
 const (
@@ -33,7 +33,7 @@ const (
 	testLimit   = 5 * time.Minute
 	pollEvery   = 500 * time.Millisecond
 	burstSize   = 6
-	// exitLimit bounds the wait for Throne to exit after a restart or a shutdown, and
+	// exitLimit bounds the wait for RebConnect to exit after a restart or a shutdown, and
 	// backLimit the wait for it to answer again after a restart.
 	exitLimit = 60 * time.Second
 	backLimit = 2 * time.Minute
@@ -42,8 +42,8 @@ const (
 // scratchName names the group the suite adds and deletes again; it is the same in every
 // run, and so are the profiles it imports into it, which nothing connects to.
 const (
-	scratchName  = "throne-live scratch"
-	scratchLinks = "socks5://127.0.0.1:1080#throne-live-1\nsocks5://127.0.0.1:1081#throne-live-2"
+	scratchName  = "rebconnect-live scratch"
+	scratchLinks = "socks5://127.0.0.1:1080#rebconnect-live-1\nsocks5://127.0.0.1:1081#rebconnect-live-2"
 )
 
 type config struct {
@@ -76,37 +76,37 @@ func loadConfig(t *testing.T) config {
 	t.Helper()
 	var cfg config
 	var err error
-	if cfg.profile, err = envID("THRONE_LIVE_PROFILE", true); err != nil {
+	if cfg.profile, err = envID("REBCONNECT_LIVE_PROFILE", true); err != nil {
 		t.Fatal(err)
 	}
-	if cfg.profile2, err = envID("THRONE_LIVE_PROFILE2", false); err != nil {
+	if cfg.profile2, err = envID("REBCONNECT_LIVE_PROFILE2", false); err != nil {
 		t.Fatal(err)
 	}
 	if cfg.profile2 == cfg.profile {
-		t.Fatal("THRONE_LIVE_PROFILE2 must differ from THRONE_LIVE_PROFILE")
+		t.Fatal("REBCONNECT_LIVE_PROFILE2 must differ from REBCONNECT_LIVE_PROFILE")
 	}
-	if cfg.route, err = envID("THRONE_LIVE_ROUTE", false); err != nil {
+	if cfg.route, err = envID("REBCONNECT_LIVE_ROUTE", false); err != nil {
 		t.Fatal(err)
 	}
-	cfg.dir = os.Getenv("THRONE_LIVE_TRANSCRIPT_DIR")
+	cfg.dir = os.Getenv("REBCONNECT_LIVE_TRANSCRIPT_DIR")
 	if cfg.dir == "" {
-		cfg.dir = filepath.Join(os.TempDir(), "throne-live", time.Now().Format("20060102-150405"))
+		cfg.dir = filepath.Join(os.TempDir(), "rebconnect-live", time.Now().Format("20060102-150405"))
 	}
-	cfg.tun = os.Getenv("THRONE_LIVE_ALLOW_TUN") == "1"
-	cfg.proxy = os.Getenv("THRONE_LIVE_SYSTEM_PROXY") == "1"
-	cfg.killCore = os.Getenv("THRONE_LIVE_KILL_CORE") == "1"
-	cfg.destructive = os.Getenv("THRONE_LIVE_DESTRUCTIVE") == "1"
+	cfg.tun = os.Getenv("REBCONNECT_LIVE_ALLOW_TUN") == "1"
+	cfg.proxy = os.Getenv("REBCONNECT_LIVE_SYSTEM_PROXY") == "1"
+	cfg.killCore = os.Getenv("REBCONNECT_LIVE_KILL_CORE") == "1"
+	cfg.destructive = os.Getenv("REBCONNECT_LIVE_DESTRUCTIVE") == "1"
 	return cfg
 }
 
 type suite struct {
-	c    *throne.Client
+	c    *rebconnect.Client
 	cfg  config
-	orig throne.Status
+	orig rebconnect.Status
 	tmp  string
 	// archive is the backup archive the backup subtest downloaded, for the restore.
 	archive string
-	// exited says that the shutdown subtest made Throne exit.
+	// exited says that the shutdown subtest made RebConnect exit.
 	exited bool
 
 	mu   sync.Mutex
@@ -115,7 +115,7 @@ type suite struct {
 
 func TestLive(t *testing.T) {
 	cfg := loadConfig(t)
-	c, err := throne.FromEnv()
+	c, err := rebconnect.FromEnv()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestLive(t *testing.T) {
 	st, err := s.settle(ctx)
 	cancel()
 	if err != nil {
-		t.Fatalf("Throne does not settle: %v", err)
+		t.Fatalf("RebConnect does not settle: %v", err)
 	}
 	s.orig = *st
 	t.Cleanup(func() { s.restore(t) })
@@ -169,7 +169,7 @@ func TestLive(t *testing.T) {
 	}
 }
 
-func profileIDs(profiles []throne.Profile) []int {
+func profileIDs(profiles []rebconnect.Profile) []int {
 	ids := make([]int, len(profiles))
 	for i, p := range profiles {
 		ids[i] = p.ID
@@ -177,7 +177,7 @@ func profileIDs(profiles []throne.Profile) []int {
 	return ids
 }
 
-// sameIDs compares as sets: listings come in Throne's order, not the order asked for.
+// sameIDs compares as sets: listings come in RebConnect's order, not the order asked for.
 func sameIDs(a, b []int) bool {
 	return slices.Equal(slices.Sorted(slices.Values(a)), slices.Sorted(slices.Values(b)))
 }
@@ -222,17 +222,17 @@ func (s *suite) get(t *testing.T, r *recorder, step, path string, query map[stri
 }
 
 // change sends a recorded request that waits for the connection, and returns the Status.
-func (s *suite) change(t *testing.T, r *recorder, step, method, path string, body map[string]any) (*throne.Status, error) {
+func (s *suite) change(t *testing.T, r *recorder, step, method, path string, body map[string]any) (*rebconnect.Status, error) {
 	t.Helper()
 	body["timeout"] = changeWait
-	var st throne.Status
+	var st rebconnect.Status
 	if err := s.call(t, r, changeLimit, exchange{step: step, method: method, path: path, body: body}, &st); err != nil {
 		return nil, err
 	}
 	return &st, nil
 }
 
-func (s *suite) mustChange(t *testing.T, r *recorder, step, method, path string, body map[string]any) *throne.Status {
+func (s *suite) mustChange(t *testing.T, r *recorder, step, method, path string, body map[string]any) *rebconnect.Status {
 	t.Helper()
 	st, err := s.change(t, r, step, method, path, body)
 	if err != nil {
@@ -242,8 +242,8 @@ func (s *suite) mustChange(t *testing.T, r *recorder, step, method, path string,
 }
 
 // changeRetry is change, retrying while the error code is one of retry, and records only
-// the last attempt, so that a race with Throne leaves no trace in the transcript.
-func (s *suite) changeRetry(t *testing.T, r *recorder, step, method, path string, body map[string]any, retry ...string) *throne.Status {
+// the last attempt, so that a race with RebConnect leaves no trace in the transcript.
+func (s *suite) changeRetry(t *testing.T, r *recorder, step, method, path string, body map[string]any, retry ...string) *rebconnect.Status {
 	t.Helper()
 	body["timeout"] = changeWait
 	x := exchange{step: step, method: method, path: path, body: body}
@@ -252,7 +252,7 @@ func (s *suite) changeRetry(t *testing.T, r *recorder, step, method, path string
 		ctx, cancel := context.WithTimeout(t.Context(), changeLimit)
 		raw, err := send(ctx, s.c, x)
 		cancel()
-		if err != nil && slices.Contains(retry, throne.ErrorCode(err)) && time.Now().Before(deadline) {
+		if err != nil && slices.Contains(retry, rebconnect.ErrorCode(err)) && time.Now().Before(deadline) {
 			t.Logf("%s: %v; retrying", step, err)
 			pause(t.Context(), time.Second)
 			continue
@@ -261,7 +261,7 @@ func (s *suite) changeRetry(t *testing.T, r *recorder, step, method, path string
 		if err != nil {
 			t.Fatalf("%s: %v", step, err)
 		}
-		var st throne.Status
+		var st rebconnect.Status
 		if err := json.Unmarshal(raw, &st); err != nil {
 			t.Fatalf("%s: decode: %v", step, err)
 		}
@@ -280,7 +280,7 @@ func pause(ctx context.Context, d time.Duration) error {
 	}
 }
 
-func describe(st *throne.Status) string {
+func describe(st *rebconnect.Status) string {
 	p := "none"
 	if st.Profile != nil {
 		p = strconv.Itoa(st.Profile.ID)
@@ -288,27 +288,27 @@ func describe(st *throne.Status) string {
 	return fmt.Sprintf("state=%s profile=%s core=%v tun=%v system_proxy=%v route=%d", st.State, p, st.Core, st.Tun, st.SystemProxy, st.Route.ID)
 }
 
-func wantRunning(t *testing.T, st *throne.Status, id int) {
+func wantRunning(t *testing.T, st *rebconnect.Status, id int) {
 	t.Helper()
-	if st.State != throne.StateRunning || st.Profile == nil || st.Profile.ID != id || !st.Profile.Running {
+	if st.State != rebconnect.StateRunning || st.Profile == nil || st.Profile.ID != id || !st.Profile.Running {
 		t.Fatalf("want profile %d running, got %s", id, describe(st))
 	}
 }
 
-func wantIdle(t *testing.T, st *throne.Status) {
+func wantIdle(t *testing.T, st *rebconnect.Status) {
 	t.Helper()
-	if st.State != throne.StateIdle || st.Profile != nil {
+	if st.State != rebconnect.StateIdle || st.Profile != nil {
 		t.Fatalf("want idle, got %s", describe(st))
 	}
 }
 
 // settled says whether nothing starts or stops and the core is up.
-func settled(st *throne.Status) bool {
-	return st.Core && (st.State == throne.StateIdle || st.State == throne.StateRunning)
+func settled(st *rebconnect.Status) bool {
+	return st.Core && (st.State == rebconnect.StateIdle || st.State == rebconnect.StateRunning)
 }
 
 // settle polls the Status, unrecorded, until it is settled.
-func (s *suite) settle(ctx context.Context) (*throne.Status, error) {
+func (s *suite) settle(ctx context.Context) (*rebconnect.Status, error) {
 	for {
 		st, err := s.c.Status(ctx)
 		if err == nil && settled(st) {
@@ -323,13 +323,13 @@ func (s *suite) settle(ctx context.Context) (*throne.Status, error) {
 	}
 }
 
-func (s *suite) mustSettle(t *testing.T) *throne.Status {
+func (s *suite) mustSettle(t *testing.T) *rebconnect.Status {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), settleLimit)
 	defer cancel()
 	st, err := s.settle(ctx)
 	if err != nil {
-		t.Fatalf("Throne does not settle: %v", err)
+		t.Fatalf("RebConnect does not settle: %v", err)
 	}
 	return st
 }
@@ -338,7 +338,7 @@ func (s *suite) mustSettle(t *testing.T) *throne.Status {
 func (s *suite) ensureRunning(t *testing.T, id int) {
 	t.Helper()
 	st := s.mustSettle(t)
-	if st.State == throne.StateRunning && st.Profile != nil && st.Profile.ID == id {
+	if st.State == rebconnect.StateRunning && st.Profile != nil && st.Profile.ID == id {
 		return
 	}
 	deadline := time.Now().Add(settleLimit)
@@ -346,7 +346,7 @@ func (s *suite) ensureRunning(t *testing.T, id int) {
 		ctx, cancel := context.WithTimeout(t.Context(), changeLimit)
 		st, err := s.c.Connect(ctx, id)
 		cancel()
-		if throne.ErrorCode(err) == throne.CodeBusy && time.Now().Before(deadline) {
+		if rebconnect.ErrorCode(err) == rebconnect.CodeBusy && time.Now().Before(deadline) {
 			pause(t.Context(), time.Second)
 			continue
 		}
@@ -360,7 +360,7 @@ func (s *suite) ensureRunning(t *testing.T, id int) {
 
 func (s *suite) ensureIdle(t *testing.T) {
 	t.Helper()
-	if st := s.mustSettle(t); st.State == throne.StateIdle {
+	if st := s.mustSettle(t); st.State == rebconnect.StateIdle {
 		return
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), changeLimit)
@@ -373,7 +373,7 @@ func (s *suite) ensureIdle(t *testing.T) {
 }
 
 func (s *suite) testStatus(t *testing.T, r *recorder) {
-	var st throne.Status
+	var st rebconnect.Status
 	s.get(t, r, "status", "/v1/status", nil, &st, nil)
 	if !settled(&st) {
 		t.Errorf("not settled: %s", describe(&st))
@@ -388,7 +388,7 @@ func (s *suite) testStatus(t *testing.T, r *recorder) {
 
 func (s *suite) testListing(t *testing.T, r *recorder) {
 	var groups struct {
-		Groups []throne.Group `json:"groups"`
+		Groups []rebconnect.Group `json:"groups"`
 	}
 	s.get(t, r, "groups", "/v1/groups", nil, &groups, nil)
 
@@ -398,40 +398,40 @@ func (s *suite) testListing(t *testing.T, r *recorder) {
 		list[i] = strconv.Itoa(id)
 	}
 	var profiles struct {
-		Profiles []throne.Profile `json:"profiles"`
+		Profiles []rebconnect.Profile `json:"profiles"`
 	}
 	s.get(t, r, "profiles by id", "/v1/profiles", map[string]string{"ids": strings.Join(list, ",")}, &profiles, nil)
 	if got := profileIDs(profiles.Profiles); !sameIDs(got, ids) {
 		t.Fatalf("asked for profiles %v, got %v", ids, got)
 	}
 
-	var p throne.Profile
+	var p rebconnect.Profile
 	s.get(t, r, "profile", "/v1/profiles/"+strconv.Itoa(s.cfg.profile), nil, &p, nil)
 	if p.ID != s.cfg.profile || p.Type == "autoselector" {
-		t.Fatalf("profile %d: got id %d type %q; THRONE_LIVE_PROFILE must be a regular profile", s.cfg.profile, p.ID, p.Type)
+		t.Fatalf("profile %d: got id %d type %q; REBCONNECT_LIVE_PROFILE must be a regular profile", s.cfg.profile, p.ID, p.Type)
 	}
-	if !slices.ContainsFunc(groups.Groups, func(g throne.Group) bool { return g.ID == p.Group }) {
+	if !slices.ContainsFunc(groups.Groups, func(g rebconnect.Group) bool { return g.ID == p.Group }) {
 		t.Errorf("group %d of profile %d is not listed", p.Group, p.ID)
 	}
 
 	var group struct {
-		Profiles []throne.Profile `json:"profiles"`
+		Profiles []rebconnect.Profile `json:"profiles"`
 	}
 	s.get(t, r, "group profiles", "/v1/profiles", map[string]string{"group": strconv.Itoa(p.Group)}, &group, idsView(ids))
-	if !slices.ContainsFunc(group.Profiles, func(q throne.Profile) bool { return q.ID == p.ID }) {
+	if !slices.ContainsFunc(group.Profiles, func(q rebconnect.Profile) bool { return q.ID == p.ID }) {
 		t.Errorf("group %d does not list profile %d", p.Group, p.ID)
 	}
 
 	err := s.call(t, r, readLimit, exchange{step: "unknown profile", method: "GET", path: "/v1/profiles/2147483647"}, nil)
-	if throne.ErrorCode(err) != throne.CodeNotFound {
-		t.Errorf("unknown profile: got %v, want %s", err, throne.CodeNotFound)
+	if rebconnect.ErrorCode(err) != rebconnect.CodeNotFound {
+		t.Errorf("unknown profile: got %v, want %s", err, rebconnect.CodeNotFound)
 	}
 
 	var routes struct {
-		Routes []throne.Route `json:"routes"`
+		Routes []rebconnect.Route `json:"routes"`
 	}
 	s.get(t, r, "routes", "/v1/routes", nil, &routes, nil)
-	if s.cfg.route >= 0 && !slices.ContainsFunc(routes.Routes, func(rt throne.Route) bool { return rt.ID == s.cfg.route }) {
+	if s.cfg.route >= 0 && !slices.ContainsFunc(routes.Routes, func(rt rebconnect.Route) bool { return rt.ID == s.cfg.route }) {
 		t.Errorf("route %d is not listed", s.cfg.route)
 	}
 }
@@ -442,7 +442,7 @@ func (s *suite) testConnect(t *testing.T, r *recorder) {
 	st := s.mustChange(t, r, "connect", "PUT", "/v1/connection", map[string]any{"profile": id})
 	wantRunning(t, st, id)
 
-	var now throne.Status
+	var now rebconnect.Status
 	s.get(t, r, "status", "/v1/status", nil, &now, nil)
 	wantRunning(t, &now, id)
 	if now.LastProfileID != id {
@@ -457,10 +457,10 @@ func (s *suite) testConnect(t *testing.T, r *recorder) {
 
 func (s *suite) testRoute(t *testing.T, r *recorder) {
 	if s.cfg.route < 0 {
-		r.skip(t, "THRONE_LIVE_ROUTE is not set")
+		r.skip(t, "REBCONNECT_LIVE_ROUTE is not set")
 	}
 	if !s.orig.Route.Active {
-		r.skip(t, "Throne has no active routing profile to return to")
+		r.skip(t, "RebConnect has no active routing profile to return to")
 	}
 	id := s.cfg.profile
 	s.ensureRunning(t, id)
@@ -479,14 +479,14 @@ func (s *suite) testRoute(t *testing.T, r *recorder) {
 
 func (s *suite) testSwitch(t *testing.T, r *recorder) {
 	if s.cfg.profile2 < 0 {
-		r.skip(t, "THRONE_LIVE_PROFILE2 is not set")
+		r.skip(t, "REBCONNECT_LIVE_PROFILE2 is not set")
 	}
 	s.ensureRunning(t, s.cfg.profile)
 	st := s.mustChange(t, r, "switch", "PUT", "/v1/connection", map[string]any{"profile": s.cfg.profile2})
 	wantRunning(t, st, s.cfg.profile2)
 
 	var profiles struct {
-		Profiles []throne.Profile `json:"profiles"`
+		Profiles []rebconnect.Profile `json:"profiles"`
 	}
 	ids := fmt.Sprintf("%d,%d", s.cfg.profile, s.cfg.profile2)
 	s.get(t, r, "profiles", "/v1/profiles", map[string]string{"ids": ids}, &profiles, nil)
@@ -502,7 +502,7 @@ func outcome(err error) string {
 	if err == nil {
 		return "ok"
 	}
-	if code := throne.ErrorCode(err); code != "" {
+	if code := rebconnect.ErrorCode(err); code != "" {
 		return code
 	}
 	return "error: " + err.Error()
@@ -516,7 +516,7 @@ func (s *suite) testContention(t *testing.T, r *recorder) {
 	s.ensureRunning(t, target)
 
 	// Restarts of one profile: whichever wins, the same profile ends up running.
-	sessions := make([]*throne.Session, burstSize)
+	sessions := make([]*rebconnect.Session, burstSize)
 	for i := range sessions {
 		ctx, cancel := context.WithTimeout(t.Context(), readLimit)
 		sess, err := s.c.Dial(ctx)
@@ -544,7 +544,7 @@ func (s *suite) testContention(t *testing.T, r *recorder) {
 	close(start)
 	wg.Wait()
 	t.Logf("concurrent restarts: %v", outcomes)
-	allowed := []string{"ok", throne.CodeBusy, throne.CodeSuperseded}
+	allowed := []string{"ok", rebconnect.CodeBusy, rebconnect.CodeSuperseded}
 	inSet := !slices.ContainsFunc(outcomes, func(o string) bool { return !slices.Contains(allowed, o) })
 	someOK := slices.Contains(outcomes, "ok")
 	r.note(x.step, map[string]any{
@@ -561,7 +561,7 @@ func (s *suite) testContention(t *testing.T, r *recorder) {
 		t.Errorf("outcomes %v: no restart succeeded", outcomes)
 	}
 	s.mustSettle(t)
-	var st throne.Status
+	var st rebconnect.Status
 	s.get(t, r, "status after restarts", "/v1/status", nil, &st, nil)
 	wantRunning(t, &st, target)
 
@@ -575,11 +575,11 @@ func (s *suite) testContention(t *testing.T, r *recorder) {
 	_, startErr := send(ctx, s.c, startX)
 	_, stopErr := send(ctx, s.c, stopX)
 	t.Logf("start without waiting: %s; stop while starting: %s", outcome(startErr), outcome(stopErr))
-	stopAllowed := outcome(stopErr) == "ok" || throne.ErrorCode(stopErr) == throne.CodeBusy
+	stopAllowed := outcome(stopErr) == "ok" || rebconnect.ErrorCode(stopErr) == rebconnect.CodeBusy
 	r.note(stopX.step, map[string]any{
 		"requests":     []*request{startX.request(), stopX.request()},
 		"start":        outcome(startErr),
-		"allowed":      []string{"ok", throne.CodeBusy},
+		"allowed":      []string{"ok", rebconnect.CodeBusy},
 		"stop_allowed": stopAllowed,
 	})
 	if startErr != nil {
@@ -596,7 +596,7 @@ func (s *suite) testDisconnect(t *testing.T, r *recorder) {
 	st := s.mustChange(t, r, "disconnect", "DELETE", "/v1/connection", map[string]any{})
 	wantIdle(t, st)
 
-	var now throne.Status
+	var now rebconnect.Status
 	s.get(t, r, "status", "/v1/status", nil, &now, nil)
 	wantIdle(t, &now)
 	if now.LastProfileID != s.cfg.profile {
@@ -607,9 +607,9 @@ func (s *suite) testDisconnect(t *testing.T, r *recorder) {
 	wantIdle(t, st)
 }
 
-// startTest starts a test, retrying while Throne still finishes an earlier one, and
+// startTest starts a test, retrying while RebConnect still finishes an earlier one, and
 // records the last attempt.
-func (s *suite) startTest(t *testing.T, r *recorder, step string, body map[string]any, view func(any) any) *throne.Job {
+func (s *suite) startTest(t *testing.T, r *recorder, step string, body map[string]any, view func(any) any) *rebconnect.Job {
 	t.Helper()
 	x := exchange{step: step, method: "POST", path: "/v1/tests", body: body, view: view}
 	deadline := time.Now().Add(settleLimit)
@@ -617,7 +617,7 @@ func (s *suite) startTest(t *testing.T, r *recorder, step string, body map[strin
 		ctx, cancel := context.WithTimeout(t.Context(), readLimit)
 		raw, err := send(ctx, s.c, x)
 		cancel()
-		if throne.ErrorCode(err) == throne.CodeBusy && time.Now().Before(deadline) {
+		if rebconnect.ErrorCode(err) == rebconnect.CodeBusy && time.Now().Before(deadline) {
 			pause(t.Context(), time.Second)
 			continue
 		}
@@ -625,7 +625,7 @@ func (s *suite) startTest(t *testing.T, r *recorder, step string, body map[strin
 		if err != nil {
 			t.Fatalf("%s: %v", step, err)
 		}
-		var job throne.Job
+		var job rebconnect.Job
 		if err := json.Unmarshal(raw, &job); err != nil {
 			t.Fatalf("%s: decode: %v", step, err)
 		}
@@ -635,7 +635,7 @@ func (s *suite) startTest(t *testing.T, r *recorder, step string, body map[strin
 }
 
 // waitJob polls a test, unrecorded, until it ends.
-func (s *suite) waitJob(t *testing.T, id int) *throne.Job {
+func (s *suite) waitJob(t *testing.T, id int) *rebconnect.Job {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), testLimit)
 	defer cancel()
@@ -644,7 +644,7 @@ func (s *suite) waitJob(t *testing.T, id int) *throne.Job {
 		if err != nil {
 			t.Fatalf("poll test: %v", err)
 		}
-		if job.State != throne.JobRunning {
+		if job.State != rebconnect.JobRunning {
 			return job
 		}
 		if pause(ctx, pollEvery) != nil {
@@ -656,30 +656,30 @@ func (s *suite) waitJob(t *testing.T, id int) *throne.Job {
 func (s *suite) testLatency(t *testing.T, r *recorder) {
 	s.ensureIdle(t)
 	ids := s.ids()
-	job := s.startTest(t, r, "start", map[string]any{"kind": throne.TestLatency, "profiles": ids}, nil)
-	if job.Kind != throne.TestLatency || !slices.Equal(job.ProfileIDs, ids) {
+	job := s.startTest(t, r, "start", map[string]any{"kind": rebconnect.TestLatency, "profiles": ids}, nil)
+	if job.Kind != rebconnect.TestLatency || !slices.Equal(job.ProfileIDs, ids) {
 		t.Fatalf("job kind %q profiles %v, want latency %v", job.Kind, job.ProfileIDs, ids)
 	}
 	s.waitJob(t, job.ID)
 
-	var done throne.Job
+	var done rebconnect.Job
 	s.get(t, r, "result", "/v1/tests/"+strconv.Itoa(job.ID), nil, &done, nil)
-	if done.State != throne.JobDone {
-		t.Errorf("state %q, want %q", done.State, throne.JobDone)
+	if done.State != rebconnect.JobDone {
+		t.Errorf("state %q, want %q", done.State, rebconnect.JobDone)
 	}
 	if got := profileIDs(done.Results); !sameIDs(got, ids) {
 		t.Errorf("results for %v, want %v", got, ids)
 	}
 
 	var jobs struct {
-		Jobs []throne.Job `json:"jobs"`
+		Jobs []rebconnect.Job `json:"jobs"`
 	}
 	s.get(t, r, "job list", "/v1/tests", nil, &jobs, jobView(job.ID))
-	i := slices.IndexFunc(jobs.Jobs, func(j throne.Job) bool { return j.ID == job.ID })
+	i := slices.IndexFunc(jobs.Jobs, func(j rebconnect.Job) bool { return j.ID == job.ID })
 	switch {
 	case i < 0:
 		t.Errorf("test %d is not listed", job.ID)
-	case jobs.Jobs[i].State != throne.JobDone || jobs.Jobs[i].Results != nil:
+	case jobs.Jobs[i].State != rebconnect.JobDone || jobs.Jobs[i].Results != nil:
 		t.Errorf("listed test %d: state %q with %d results", job.ID, jobs.Jobs[i].State, len(jobs.Jobs[i].Results))
 	}
 }
@@ -692,12 +692,12 @@ func (s *suite) testCancel(t *testing.T, r *recorder) {
 		t.Fatal(err)
 	}
 	// A whole group, so the test usually still runs when the cancel arrives.
-	job := s.startTest(t, r, "start", map[string]any{"kind": throne.TestLatency, "group": p.Group}, cancelView)
+	job := s.startTest(t, r, "start", map[string]any{"kind": rebconnect.TestLatency, "group": p.Group}, cancelView)
 	if !slices.Contains(job.ProfileIDs, p.ID) {
 		t.Errorf("group test leaves out profile %d", p.ID)
 	}
 
-	var got throne.Job
+	var got rebconnect.Job
 	x := exchange{step: "cancel", method: "DELETE", path: "/v1/tests/" + strconv.Itoa(job.ID), view: cancelView}
 	if err := s.call(t, r, readLimit, x, &got); err != nil {
 		t.Fatalf("cancel: %v", err)
@@ -705,7 +705,7 @@ func (s *suite) testCancel(t *testing.T, r *recorder) {
 	t.Logf("cancel: %s", got.State)
 	s.waitJob(t, job.ID)
 	s.get(t, r, "after cancel", "/v1/tests/"+strconv.Itoa(job.ID), nil, &got, cancelView)
-	if got.State != throne.JobCancelled && got.State != throne.JobDone {
+	if got.State != rebconnect.JobCancelled && got.State != rebconnect.JobDone {
 		t.Errorf("state %q after cancel", got.State)
 	}
 }
@@ -718,12 +718,12 @@ func onOff(b bool) string {
 }
 
 // toggleMode switches one mode away from its original value and back. refusal is the
-// error code Throne may answer when switching it on, which ends the toggle.
-func (s *suite) toggleMode(t *testing.T, r *recorder, field, name string, orig bool, refusal string, get func(*throne.Status) bool) {
+// error code RebConnect may answer when switching it on, which ends the toggle.
+func (s *suite) toggleMode(t *testing.T, r *recorder, field, name string, orig bool, refusal string, get func(*rebconnect.Status) bool) {
 	t.Helper()
 	to := !orig
 	st, err := s.change(t, r, name+" "+onOff(to), "PUT", "/v1/modes", map[string]any{field: to})
-	if to && throne.ErrorCode(err) == refusal {
+	if to && rebconnect.ErrorCode(err) == refusal {
 		t.Logf("%s: %v", name, err)
 		return
 	}
@@ -750,37 +750,37 @@ func (s *suite) testModes(t *testing.T, r *recorder) {
 		t.Fatalf("modes changed: %s", describe(st))
 	}
 	if s.cfg.proxy {
-		s.toggleMode(t, r, "system_proxy", "system proxy", o.SystemProxy, throne.CodeMixedInboundDisabled,
-			func(st *throne.Status) bool { return st.SystemProxy })
+		s.toggleMode(t, r, "system_proxy", "system proxy", o.SystemProxy, rebconnect.CodeMixedInboundDisabled,
+			func(st *rebconnect.Status) bool { return st.SystemProxy })
 	} else {
-		r.note("system proxy", "THRONE_LIVE_SYSTEM_PROXY is not set")
+		r.note("system proxy", "REBCONNECT_LIVE_SYSTEM_PROXY is not set")
 	}
 	if s.cfg.tun {
-		s.toggleMode(t, r, "tun", "tun", o.Tun, throne.CodeNeedsPrivileges,
-			func(st *throne.Status) bool { return st.Tun })
+		s.toggleMode(t, r, "tun", "tun", o.Tun, rebconnect.CodeNeedsPrivileges,
+			func(st *rebconnect.Status) bool { return st.Tun })
 	} else {
-		r.note("tun", "THRONE_LIVE_ALLOW_TUN is not set")
+		r.note("tun", "REBCONNECT_LIVE_ALLOW_TUN is not set")
 	}
 }
 
 func killCore() ([]byte, error) {
 	if runtime.GOOS == "windows" {
-		return exec.Command("taskkill", "/F", "/IM", "ThroneCore.exe").CombinedOutput()
+		return exec.Command("taskkill", "/F", "/IM", "RebCore.exe").CombinedOutput()
 	}
-	return exec.Command("pkill", "-9", "-x", "ThroneCore").CombinedOutput()
+	return exec.Command("pkill", "-9", "-x", "RebCore").CombinedOutput()
 }
 
 func (s *suite) testCoreKill(t *testing.T, r *recorder) {
 	if !s.cfg.killCore {
-		r.skip(t, "THRONE_LIVE_KILL_CORE is not set")
+		r.skip(t, "REBCONNECT_LIVE_KILL_CORE is not set")
 	}
 	id := s.cfg.profile
 	s.ensureRunning(t, id)
 	if out, err := killCore(); err != nil {
-		t.Fatalf("kill ThroneCore: %v: %s", err, out)
+		t.Fatalf("kill RebCore: %v: %s", err, out)
 	}
 
-	// Throne may restart the core before a poll sees it down, so the outage is only logged.
+	// RebConnect may restart the core before a poll sees it down, so the outage is only logged.
 	outage, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
 	for {
@@ -789,7 +789,7 @@ func (s *suite) testCoreKill(t *testing.T, r *recorder) {
 			t.Logf("outage seen: %v", err)
 			break
 		}
-		if !st.Core || st.State != throne.StateRunning {
+		if !st.Core || st.State != rebconnect.StateRunning {
 			t.Logf("outage seen: %s", describe(st))
 			break
 		}
@@ -799,7 +799,7 @@ func (s *suite) testCoreKill(t *testing.T, r *recorder) {
 		}
 	}
 
-	// Settled on two polls in a row, so that a restart Throne does by itself has begun.
+	// Settled on two polls in a row, so that a restart RebConnect does by itself has begun.
 	ctx, cancel := context.WithTimeout(t.Context(), settleLimit)
 	defer cancel()
 	for streak := 0; ; {
@@ -818,9 +818,9 @@ func (s *suite) testCoreKill(t *testing.T, r *recorder) {
 	r.note("core recovered", true)
 
 	st := s.changeRetry(t, r, "reconnect", "PUT", "/v1/connection", map[string]any{"profile": id, "restart": true},
-		throne.CodeBusy, throne.CodeSuperseded, throne.CodeCoreUnavailable)
+		rebconnect.CodeBusy, rebconnect.CodeSuperseded, rebconnect.CodeCoreUnavailable)
 	wantRunning(t, st, id)
-	var now throne.Status
+	var now rebconnect.Status
 	s.get(t, r, "status", "/v1/status", nil, &now, nil)
 	wantRunning(t, &now, id)
 	if !now.Core {
@@ -828,11 +828,11 @@ func (s *suite) testCoreKill(t *testing.T, r *recorder) {
 	}
 }
 
-// admin skips the subtest when err says that Throne refuses admin requests from here.
+// admin skips the subtest when err says that RebConnect refuses admin requests from here.
 func (s *suite) admin(t *testing.T, r *recorder, err error) {
 	t.Helper()
-	if throne.ErrorCode(err) == throne.CodeForbidden {
-		r.skip(t, "Throne answers admin requests only on its own device: run the suite there, "+
+	if rebconnect.ErrorCode(err) == rebconnect.CodeForbidden {
+		r.skip(t, "RebConnect answers admin requests only on its own device: run the suite there, "+
 			"or allow management from the local network")
 	}
 }
@@ -840,7 +840,7 @@ func (s *suite) admin(t *testing.T, r *recorder, err error) {
 // wantCode fails the test unless err is an error response with this code.
 func wantCode(t *testing.T, step string, err error, code string) {
 	t.Helper()
-	if throne.ErrorCode(err) != code {
+	if rebconnect.ErrorCode(err) != code {
 		t.Errorf("%s: got %v, want %s", step, err, code)
 	}
 }
@@ -849,13 +849,13 @@ func wantCode(t *testing.T, step string, err error, code string) {
 func (s *suite) drop(t *testing.T, path string) {
 	ctx, cancel := context.WithTimeout(context.Background(), changeLimit)
 	defer cancel()
-	if err := s.c.Call(ctx, "DELETE", path, nil, nil, nil); err != nil && throne.ErrorCode(err) != throne.CodeNotFound {
+	if err := s.c.Call(ctx, "DELETE", path, nil, nil, nil); err != nil && rebconnect.ErrorCode(err) != rebconnect.CodeNotFound {
 		t.Logf("delete %s: %v", path, err)
 	}
 }
 
-// watch opens a Session, whose connection ends when Throne exits.
-func (s *suite) watch(t *testing.T) *throne.Session {
+// watch opens a Session, whose connection ends when RebConnect exits.
+func (s *suite) watch(t *testing.T) *rebconnect.Session {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), readLimit)
 	defer cancel()
@@ -867,23 +867,23 @@ func (s *suite) watch(t *testing.T) *throne.Session {
 	return sess
 }
 
-// awaitExit polls on sess, unrecorded, until its connection ends: that Throne has exited.
-// A new connection could already reach the Throne that replaces it.
-func (s *suite) awaitExit(t *testing.T, sess *throne.Session) {
+// awaitExit polls on sess, unrecorded, until its connection ends: that RebConnect has exited.
+// A new connection could already reach the RebConnect that replaces it.
+func (s *suite) awaitExit(t *testing.T, sess *rebconnect.Session) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), exitLimit)
 	defer cancel()
 	for {
-		if _, err := sess.Status(ctx); err != nil && throne.ErrorCode(err) == "" && ctx.Err() == nil {
+		if _, err := sess.Status(ctx); err != nil && rebconnect.ErrorCode(err) == "" && ctx.Err() == nil {
 			return
 		}
 		if pause(ctx, 200*time.Millisecond) != nil {
-			t.Fatalf("Throne did not exit within %v", exitLimit)
+			t.Fatalf("RebConnect did not exit within %v", exitLimit)
 		}
 	}
 }
 
-// awaitBack polls, unrecorded, until Throne answers again and has settled; with running,
+// awaitBack polls, unrecorded, until RebConnect answers again and has settled; with running,
 // until it runs a profile.
 func (s *suite) awaitBack(t *testing.T, running bool) {
 	t.Helper()
@@ -891,14 +891,14 @@ func (s *suite) awaitBack(t *testing.T, running bool) {
 	defer cancel()
 	for {
 		st, err := s.c.Status(ctx)
-		if err == nil && settled(st) && (!running || st.State == throne.StateRunning) {
+		if err == nil && settled(st) && (!running || st.State == rebconnect.StateRunning) {
 			return
 		}
 		if pause(ctx, pollEvery) != nil {
 			if err == nil {
 				err = fmt.Errorf("still %s", describe(st))
 			}
-			t.Fatalf("Throne is not back within %v: %v", backLimit, err)
+			t.Fatalf("RebConnect is not back within %v: %v", backLimit, err)
 		}
 	}
 }
@@ -931,7 +931,7 @@ func (s *suite) testCapabilities(t *testing.T, r *recorder) {
 	degraded, present := st["degraded"]
 	var want any
 	if st["kill_switch"] == "failed" {
-		want = throne.DegradedKillSwitchFailed
+		want = rebconnect.DegradedKillSwitchFailed
 	}
 	if !present || degraded != want {
 		t.Errorf("degraded %v (present %v), want %v", degraded, present, want)
@@ -951,7 +951,7 @@ func (s *suite) testSettings(t *testing.T, r *recorder) {
 	if orig == alt {
 		alt = "http://cp.cloudflare.com/"
 	}
-	put := func(step string, values map[string]any, out *throne.SettingsChange) error {
+	put := func(step string, values map[string]any, out *rebconnect.SettingsChange) error {
 		t.Helper()
 		var dst any
 		if out != nil {
@@ -961,7 +961,7 @@ func (s *suite) testSettings(t *testing.T, r *recorder) {
 			body: map[string]any{"settings": values}}, dst)
 	}
 
-	var ch throne.SettingsChange
+	var ch rebconnect.SettingsChange
 	err := put("change test_url", map[string]any{"test_url": alt}, &ch)
 	s.admin(t, r, err)
 	if err != nil {
@@ -979,7 +979,7 @@ func (s *suite) testSettings(t *testing.T, r *recorder) {
 	if !slices.Equal(ch.Changed, []string{"test_url"}) || ch.Settings["test_url"] != alt {
 		t.Errorf("change test_url: changed %v, test_url %v", ch.Changed, ch.Settings["test_url"])
 	}
-	ch = throne.SettingsChange{}
+	ch = rebconnect.SettingsChange{}
 	if err := put("same test_url", map[string]any{"test_url": alt}, &ch); err != nil {
 		t.Fatalf("same test_url: %v", err)
 	}
@@ -987,11 +987,11 @@ func (s *suite) testSettings(t *testing.T, r *recorder) {
 		t.Errorf("same test_url: changed %v", ch.Changed)
 	}
 
-	// Throne checks every value before it writes any.
+	// RebConnect checks every value before it writes any.
 	wantCode(t, "one bad value", put("one bad value", map[string]any{"test_url": orig, "test_concurrency": 0}, nil),
-		throne.CodeBadRequest)
-	wantCode(t, "bad URL", put("bad URL", map[string]any{"test_url": "ftp://example.com/"}, nil), throne.CodeBadRequest)
-	wantCode(t, "unknown setting", put("unknown setting", map[string]any{"no_such_setting": true}, nil), throne.CodeBadRequest)
+		rebconnect.CodeBadRequest)
+	wantCode(t, "bad URL", put("bad URL", map[string]any{"test_url": "ftp://example.com/"}, nil), rebconnect.CodeBadRequest)
+	wantCode(t, "unknown setting", put("unknown setting", map[string]any{"no_such_setting": true}, nil), rebconnect.CodeBadRequest)
 	ctx, cancel := context.WithTimeout(t.Context(), readLimit)
 	now, err := s.c.Settings(ctx)
 	cancel()
@@ -999,7 +999,7 @@ func (s *suite) testSettings(t *testing.T, r *recorder) {
 		t.Errorf("after refused changes: test_url %v, %v; want %s", now["test_url"], err, alt)
 	}
 
-	ch = throne.SettingsChange{}
+	ch = rebconnect.SettingsChange{}
 	if err := put("restore test_url", map[string]any{"test_url": orig}, &ch); err != nil {
 		t.Fatalf("restore test_url: %v", err)
 	}
@@ -1009,7 +1009,7 @@ func (s *suite) testSettings(t *testing.T, r *recorder) {
 }
 
 func (s *suite) testScratchGroup(t *testing.T, r *recorder) {
-	var added throne.GroupResult
+	var added rebconnect.GroupResult
 	x := exchange{step: "add group", method: "POST", path: "/v1/groups", body: map[string]any{"name": scratchName},
 		view: maskView("group.id")}
 	err := s.call(t, r, readLimit, x, &added)
@@ -1024,7 +1024,7 @@ func (s *suite) testScratchGroup(t *testing.T, r *recorder) {
 		t.Errorf("added %+v, update %v", added.Group, added.Update)
 	}
 
-	var imp throne.ImportResult
+	var imp rebconnect.ImportResult
 	x = exchange{step: "import", method: "POST", path: "/v1/import",
 		body:     map[string]any{"as": "profiles", "text": scratchLinks, "group": gid, "timeout": changeWait},
 		bodyView: maskView("group"), view: maskView("group", "profile_ids")}
@@ -1035,7 +1035,7 @@ func (s *suite) testScratchGroup(t *testing.T, r *recorder) {
 		t.Fatalf("import: %+v", imp)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), readLimit)
-	profiles, err := s.c.Profiles(ctx, throne.SelectGroup(gid, ""))
+	profiles, err := s.c.Profiles(ctx, rebconnect.SelectGroup(gid, ""))
 	cancel()
 	if err != nil {
 		t.Fatal(err)
@@ -1044,46 +1044,46 @@ func (s *suite) testScratchGroup(t *testing.T, r *recorder) {
 		t.Errorf("group %d holds %v, want %v", gid, got, imp.ProfileIDs)
 	}
 	for _, p := range profiles {
-		if p.Type != "socks" || !strings.HasPrefix(p.Name, "throne-live-") {
+		if p.Type != "socks" || !strings.HasPrefix(p.Name, "rebconnect-live-") {
 			t.Errorf("imported %s profile %q", p.Type, p.Name)
 		}
 	}
 	err = s.call(t, r, changeLimit, exchange{step: "import nothing", method: "POST", path: "/v1/import",
 		body: map[string]any{"as": "profiles", "text": "not a profile", "group": gid}, bodyView: maskView("group")}, nil)
-	wantCode(t, "import nothing", err, throne.CodeNothingImported)
+	wantCode(t, "import nothing", err, rebconnect.CodeNothingImported)
 
-	var del throne.Deletion
+	var del rebconnect.Deletion
 	x = exchange{step: "delete profile", method: "DELETE", path: "/v1/profiles",
 		body: map[string]any{"profiles": imp.ProfileIDs[:1], "timeout": changeWait}, bodyView: maskView("profiles")}
 	if err := s.call(t, r, changeLimit, x, &del); err != nil {
 		t.Fatalf("delete profile: %v", err)
 	}
-	if del != (throne.Deletion{Deleted: 1}) {
+	if del != (rebconnect.Deletion{Deleted: 1}) {
 		t.Errorf("delete profile: %+v", del)
 	}
-	del = throne.Deletion{}
+	del = rebconnect.Deletion{}
 	x = exchange{step: "delete group", method: "DELETE", path: path, body: map[string]any{"timeout": changeWait},
 		view: maskView("deleted")}
 	if err := s.call(t, r, changeLimit, x, &del); err != nil {
 		t.Fatalf("delete group: %v", err)
 	}
-	if del != (throne.Deletion{Deleted: gid}) {
+	if del != (rebconnect.Deletion{Deleted: gid}) {
 		t.Errorf("delete group: %+v", del)
 	}
 	err = s.call(t, r, readLimit, exchange{step: "delete group again", method: "DELETE", path: path}, nil)
-	wantCode(t, "delete group again", err, throne.CodeNotFound)
+	wantCode(t, "delete group again", err, rebconnect.CodeNotFound)
 
 	ctx, cancel = context.WithTimeout(t.Context(), readLimit)
 	groups, err := s.c.Groups(ctx)
 	cancel()
-	if err != nil || slices.ContainsFunc(groups, func(g throne.Group) bool { return g.ID == gid }) {
+	if err != nil || slices.ContainsFunc(groups, func(g rebconnect.Group) bool { return g.ID == gid }) {
 		t.Errorf("group %d is still listed (%v)", gid, err)
 	}
 }
 
 func (s *suite) testGeo(t *testing.T, r *recorder) {
 	var got struct {
-		Files []throne.GeoAsset `json:"files"`
+		Files []rebconnect.GeoAsset `json:"files"`
 	}
 	s.get(t, r, "geo files", "/v1/geo-assets", nil, &got, nil)
 	if len(got.Files) == 0 {
@@ -1098,14 +1098,14 @@ func (s *suite) testGeo(t *testing.T, r *recorder) {
 	}
 	err := s.call(t, r, readLimit, exchange{step: "unknown file", method: "POST", path: "/v1/geo-assets/update",
 		body: map[string]any{"files": []string{"geocity"}}}, nil)
-	wantCode(t, "unknown file", err, throne.CodeBadRequest)
+	wantCode(t, "unknown file", err, rebconnect.CodeBadRequest)
 	if !present {
 		r.note("update missing", "a geo file is missing, and the suite downloads none")
 		return
 	}
 
 	// With every file present, only_missing downloads nothing.
-	var up throne.GeoUpdate
+	var up rebconnect.GeoUpdate
 	x := exchange{step: "update missing", method: "POST", path: "/v1/geo-assets/update",
 		body: map[string]any{"only_missing": true, "timeout": changeWait}}
 	if err := s.call(t, r, changeLimit, x, &up); err != nil {
@@ -1124,10 +1124,10 @@ func (s *suite) testGeo(t *testing.T, r *recorder) {
 func (s *suite) testRuleSets(t *testing.T, r *recorder) {
 	s.ensureIdle(t)
 	err := s.call(t, r, readLimit, exchange{step: "update while idle", method: "POST", path: "/v1/rule-sets/update"}, nil)
-	wantCode(t, "update while idle", err, throne.CodeNotRunning)
+	wantCode(t, "update while idle", err, rebconnect.CodeNotRunning)
 
 	s.ensureRunning(t, s.cfg.profile)
-	var up throne.RuleSetUpdate
+	var up rebconnect.RuleSetUpdate
 	x := exchange{step: "update", method: "POST", path: "/v1/rule-sets/update", body: map[string]any{"timeout": changeWait},
 		view: ruleSetView}
 	if err := s.call(t, r, changeLimit, x, &up); err != nil {
@@ -1138,11 +1138,11 @@ func (s *suite) testRuleSets(t *testing.T, r *recorder) {
 
 func (s *suite) testBackup(t *testing.T, r *recorder) {
 	var b struct {
-		throne.BackupInfo
+		rebconnect.BackupInfo
 		State string `json:"state"`
 	}
 	x := exchange{step: "create", method: "POST", path: "/v1/backups",
-		body: map[string]any{"parts": []string{throne.PartProfiles, throne.PartRoutes}, "timeout": changeWait},
+		body: map[string]any{"parts": []string{rebconnect.PartProfiles, rebconnect.PartRoutes}, "timeout": changeWait},
 		view: maskView("id")}
 	err := s.call(t, r, changeLimit, x, &b)
 	s.admin(t, r, err)
@@ -1154,7 +1154,7 @@ func (s *suite) testBackup(t *testing.T, r *recorder) {
 	if b.State != "" {
 		t.Fatalf("the backup is still %s after %d seconds", b.State, changeWait)
 	}
-	if b.Size < 8 || len(b.SHA256) != 64 || !slices.Equal(b.Parts, []string{throne.PartProfiles, throne.PartRoutes}) {
+	if b.Size < 8 || len(b.SHA256) != 64 || !slices.Equal(b.Parts, []string{rebconnect.PartProfiles, rebconnect.PartRoutes}) {
 		t.Errorf("backup %+v", b.BackupInfo)
 	}
 
@@ -1173,7 +1173,7 @@ func (s *suite) testBackup(t *testing.T, r *recorder) {
 	}
 	err = s.call(t, r, readLimit, exchange{step: "read past the end", method: "GET", path: path,
 		query: map[string]string{"offset": "1099511627776"}}, nil)
-	wantCode(t, "read past the end", err, throne.CodeBadRequest)
+	wantCode(t, "read past the end", err, rebconnect.CodeBadRequest)
 	var del struct {
 		Deleted int `json:"deleted"`
 	}
@@ -1185,7 +1185,7 @@ func (s *suite) testBackup(t *testing.T, r *recorder) {
 		t.Errorf("deleted %d, want %d", del.Deleted, b.ID)
 	}
 	err = s.call(t, r, readLimit, exchange{step: "read deleted", method: "GET", path: path}, nil)
-	wantCode(t, "read deleted", err, throne.CodeNotFound)
+	wantCode(t, "read deleted", err, rebconnect.CodeNotFound)
 
 	// A whole archive, through the library, for the restore subtest.
 	file := filepath.Join(s.tmp, "live.thrbackup")
@@ -1216,7 +1216,7 @@ func (s *suite) testBackup(t *testing.T, r *recorder) {
 
 func (s *suite) testRestore(t *testing.T, r *recorder) {
 	if !s.cfg.destructive {
-		r.skip(t, "THRONE_LIVE_DESTRUCTIVE is not set")
+		r.skip(t, "REBCONNECT_LIVE_DESTRUCTIVE is not set")
 	}
 	if s.archive == "" {
 		r.skip(t, "the backup subtest made no archive")
@@ -1245,10 +1245,10 @@ func (s *suite) testRestore(t *testing.T, r *recorder) {
 		}
 	})
 	err = s.call(t, r, readLimit, exchange{step: "apply incomplete", method: "POST", path: path + "/apply"}, nil)
-	wantCode(t, "apply incomplete", err, throne.CodeIncomplete)
-	var st throne.RestoreUpload
+	wantCode(t, "apply incomplete", err, rebconnect.CodeIncomplete)
+	var st rebconnect.RestoreUpload
 	s.get(t, r, "status while uploading", path, nil, &st, maskView("id"))
-	if st.State != throne.UploadUploading || st.Received != 0 || st.Archive != nil {
+	if st.State != rebconnect.UploadUploading || st.Received != 0 || st.Archive != nil {
 		t.Errorf("status while uploading: %+v", st)
 	}
 
@@ -1257,7 +1257,7 @@ func (s *suite) testRestore(t *testing.T, r *recorder) {
 	if n <= 0 {
 		n = 512 << 10
 	}
-	var up throne.RestoreUpload
+	var up rebconnect.RestoreUpload
 	for offset := 0; offset < len(archive); {
 		end := min(offset+n, len(archive))
 		x := exchange{step: "upload last chunk", method: "PUT", path: path,
@@ -1279,30 +1279,30 @@ func (s *suite) testRestore(t *testing.T, r *recorder) {
 		offset = end
 	}
 	if up.Archive == nil {
-		t.Fatalf("Throne still checks the archive after %d seconds", changeWait)
+		t.Fatalf("RebConnect still checks the archive after %d seconds", changeWait)
 	}
-	st = throne.RestoreUpload{}
+	st = rebconnect.RestoreUpload{}
 	s.get(t, r, "status when checked", path, nil, &st, maskView("id"))
-	if st.State != throne.UploadComplete || st.Received != int64(len(archive)) || !reflect.DeepEqual(st.Archive, up.Archive) {
+	if st.State != rebconnect.UploadComplete || st.Received != int64(len(archive)) || !reflect.DeepEqual(st.Archive, up.Archive) {
 		t.Errorf("status when checked: %+v, want the archive %+v", st, up.Archive)
 	}
 	var want []string
 	for _, p := range up.Archive.Parts {
-		if p != throne.PartSettings && p != throne.PartIcons {
+		if p != rebconnect.PartSettings && p != rebconnect.PartIcons {
 			want = append(want, p)
 		}
 	}
 	err = s.call(t, r, readLimit, exchange{step: "apply an unknown part", method: "POST", path: path + "/apply",
 		body: map[string]any{"parts": []string{"no_such_part"}}}, nil)
-	wantCode(t, "apply an unknown part", err, throne.CodeBadRequest)
+	wantCode(t, "apply an unknown part", err, rebconnect.CodeBadRequest)
 
 	s.mustSettle(t)
 	sess := s.watch(t)
-	var res throne.RestoreResult
+	var res rebconnect.RestoreResult
 	x = exchange{step: "apply", method: "POST", path: path + "/apply", body: map[string]any{"timeout": changeWait}}
 	if err := s.call(t, r, changeLimit, x, &res); err != nil {
-		if throne.ErrorCode(err) == throne.CodeInvalidArchive {
-			r.skip(t, "Throne restores this archive only in its window: "+err.Error())
+		if rebconnect.ErrorCode(err) == rebconnect.CodeInvalidArchive {
+			r.skip(t, "RebConnect restores this archive only in its window: "+err.Error())
 		}
 		t.Fatalf("apply: %v", err)
 	}
@@ -1317,7 +1317,7 @@ func (s *suite) testRestore(t *testing.T, r *recorder) {
 
 func (s *suite) testRestart(t *testing.T, r *recorder) {
 	if !s.cfg.destructive {
-		r.skip(t, "THRONE_LIVE_DESTRUCTIVE is not set")
+		r.skip(t, "REBCONNECT_LIVE_DESTRUCTIVE is not set")
 	}
 	id := s.cfg.profile
 	s.ensureRunning(t, id)
@@ -1338,7 +1338,7 @@ func (s *suite) testRestart(t *testing.T, r *recorder) {
 	s.awaitBack(t, res.Resume)
 	r.note("back after the restart", true)
 
-	var now throne.Status
+	var now rebconnect.Status
 	s.get(t, r, "status", "/v1/status", nil, &now, nil)
 	if res.Resume {
 		wantRunning(t, &now, id)
@@ -1349,9 +1349,9 @@ func (s *suite) testRestart(t *testing.T, r *recorder) {
 
 func (s *suite) testShutdown(t *testing.T, r *recorder) {
 	if !s.cfg.destructive {
-		r.skip(t, "THRONE_LIVE_DESTRUCTIVE is not set")
+		r.skip(t, "REBCONNECT_LIVE_DESTRUCTIVE is not set")
 	}
-	// Throne is gone afterwards, so the state found at the start goes back first.
+	// RebConnect is gone afterwards, so the state found at the start goes back first.
 	s.restore(t)
 	sess := s.watch(t)
 	var res struct {
@@ -1370,17 +1370,17 @@ func (s *suite) testShutdown(t *testing.T, r *recorder) {
 	ctx, cancel := context.WithTimeout(t.Context(), readLimit)
 	defer cancel()
 	_, err = s.c.Status(ctx)
-	gone := err != nil && throne.ErrorCode(err) == ""
+	gone := err != nil && rebconnect.ErrorCode(err) == ""
 	r.note("gone", gone)
 	if !gone {
-		t.Errorf("Throne still answers after the shutdown: %v", err)
+		t.Errorf("RebConnect still answers after the shutdown: %v", err)
 	}
 }
 
 // restore puts back the connection, modes and route found at the start, best effort.
 func (s *suite) restore(t *testing.T) {
 	if s.exited {
-		t.Log("restore: Throne was shut down; start it again")
+		t.Log("restore: RebConnect was shut down; start it again")
 		return
 	}
 	within := func(d time.Duration, f func(ctx context.Context) error) error {
@@ -1399,14 +1399,14 @@ func (s *suite) restore(t *testing.T) {
 	for _, id := range jobs {
 		logf("cancel test", within(readLimit, func(ctx context.Context) error {
 			job, err := s.c.Job(ctx, id)
-			if err == nil && job.State == throne.JobRunning {
+			if err == nil && job.State == rebconnect.JobRunning {
 				_, err = s.c.CancelJob(ctx, id)
 			}
 			return err
 		}))
 	}
 
-	var st *throne.Status
+	var st *rebconnect.Status
 	if err := within(settleLimit, func(ctx context.Context) (err error) {
 		st, err = s.settle(ctx)
 		return err
@@ -1422,7 +1422,7 @@ func (s *suite) restore(t *testing.T) {
 		return
 	}
 	t.Logf("restore: from %s to %s", describe(st), describe(&o))
-	if st.State != throne.StateIdle {
+	if st.State != rebconnect.StateIdle {
 		logf("disconnect", within(changeLimit, func(ctx context.Context) error {
 			_, err := s.c.Disconnect(ctx)
 			return err
@@ -1436,11 +1436,11 @@ func (s *suite) restore(t *testing.T) {
 	}
 	if !sameModes {
 		logf("modes", within(changeLimit, func(ctx context.Context) error {
-			_, err := s.c.SetModes(ctx, throne.Modes{Tun: &o.Tun, SystemProxy: &o.SystemProxy})
+			_, err := s.c.SetModes(ctx, rebconnect.Modes{Tun: &o.Tun, SystemProxy: &o.SystemProxy})
 			return err
 		}))
 	}
-	if o.State == throne.StateRunning && o.Profile != nil {
+	if o.State == rebconnect.StateRunning && o.Profile != nil {
 		logf("connect", within(changeLimit, func(ctx context.Context) error {
 			_, err := s.c.Connect(ctx, o.Profile.ID)
 			return err

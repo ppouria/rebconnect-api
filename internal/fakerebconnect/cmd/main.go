@@ -1,11 +1,11 @@
-// Command fakethrone runs an in-memory Throne for developing clients of the Throne API, such
-// as the web UI of thronectl web, without a real Throne:
+// Command fakerebconnect runs an in-memory RebConnect for developing clients of the RebConnect API, such
+// as the web UI of rebctl web, without a real RebConnect:
 //
-//	go run ./internal/fakethrone/cmd -listen 127.0.0.1:19095 -key-file fake.key
+//	go run ./internal/fakerebconnect/cmd -listen 127.0.0.1:19095 -key-file fake.key
 //
 // It creates the key file when it is missing, and prints the settings for clients:
 //
-//	THRONE_ADDR=127.0.0.1:19095 THRONE_KEY_FILE=/path/to/fake.key
+//	REBCONNECT_ADDR=127.0.0.1:19095 REBCONNECT_KEY_FILE=/path/to/fake.key
 package main
 
 import (
@@ -21,14 +21,14 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/throneproj/Throne-api/internal/fakethrone"
+	"github.com/ppouria/rebconnect-api/internal/fakerebconnect"
 )
 
 func main() {
 	listen := flag.String("listen", "127.0.0.1:19095", "listen on `host:port`")
-	keyFile := flag.String("key-file", filepath.Join(os.TempDir(), "fakethrone.key"),
+	keyFile := flag.String("key-file", filepath.Join(os.TempDir(), "fakerebconnect.key"),
 		"read the key from `file`, which is created when it is missing")
-	seed := flag.Uint64("seed", 1, "make up the data from this `number`; the same seed makes the same Throne")
+	seed := flag.Uint64("seed", 1, "make up the data from this `number`; the same seed makes the same RebConnect")
 	verbose := flag.Bool("v", false, "print the fake's log to standard error too")
 	flag.Parse()
 	if flag.NArg() > 0 {
@@ -37,24 +37,24 @@ func main() {
 	}
 	key, err := loadKey(*keyFile)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "fakethrone:", err)
+		fmt.Fprintln(os.Stderr, "fakerebconnect:", err)
 		os.Exit(1)
 	}
-	cfg := fakethrone.Config{Key: key, Seed: *seed}
+	cfg := fakerebconnect.Config{Key: key, Seed: *seed}
 	if *verbose {
 		cfg.Log = os.Stderr
 	}
-	s, err := fakethrone.Start(*listen, cfg)
+	s, err := fakerebconnect.Start(*listen, cfg)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "fakethrone:", err)
+		fmt.Fprintln(os.Stderr, "fakerebconnect:", err)
 		os.Exit(1)
 	}
 	abs, err := filepath.Abs(*keyFile)
 	if err != nil {
 		abs = *keyFile
 	}
-	fmt.Printf("THRONE_ADDR=%s THRONE_KEY_FILE=%s\n", s.Addr(), abs)
-	fmt.Fprintln(os.Stderr, "fakethrone: serving a fake Throne until interrupted")
+	fmt.Printf("REBCONNECT_ADDR=%s REBCONNECT_KEY_FILE=%s\n", s.Addr(), abs)
+	fmt.Fprintln(os.Stderr, "fakerebconnect: serving a fake RebConnect until interrupted")
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	<-ctx.Done()

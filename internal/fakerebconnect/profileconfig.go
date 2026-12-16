@@ -1,4 +1,4 @@
-package fakethrone
+package fakerebconnect
 
 import (
 	"context"
@@ -11,15 +11,15 @@ import (
 	"strconv"
 	"strings"
 
-	throne "github.com/throneproj/Throne-api"
+	rebconnect "github.com/ppouria/rebconnect-api"
 )
 
-// foreignFields are what only Throne's window may set in a configuration.
+// foreignFields are what only RebConnect's window may set in a configuration.
 var foreignFields = []string{"otp_profile_id"}
 
 // outbound returns the configuration of a profile, made up when first asked for; s.mu is
 // held.
-func (s *Server) outbound(p *throne.Profile) map[string]any {
+func (s *Server) outbound(p *rebconnect.Profile) map[string]any {
 	if o := s.outbounds[p.ID]; o != nil {
 		return o
 	}
@@ -86,13 +86,13 @@ func splitAddress(address string) (string, int) {
 }
 
 // editable says whether the API may change a profile's configuration, and if not, why.
-func editable(p *throne.Profile, o map[string]any) (bool, string) {
+func editable(p *rebconnect.Profile, o map[string]any) (bool, string) {
 	if p.Type == "extracore" {
-		return false, "Extra Core profiles run programs, so only Throne's window can edit them"
+		return false, "Extra Core profiles run programs, so only RebConnect's window can edit them"
 	}
 	for _, f := range foreignFields {
 		if _, set := o[f]; set {
-			return false, fmt.Sprintf("It sets %s, which only Throne's window can set", f)
+			return false, fmt.Sprintf("It sets %s, which only RebConnect's window can set", f)
 		}
 	}
 	return true, ""
@@ -142,7 +142,7 @@ func shareLink(o map[string]any) string {
 func fromLink(typ, text string) map[string]any {
 	e := parseLink(strings.TrimSpace(text))
 	u, err := url.Parse(strings.TrimSpace(text))
-	if e.severity == throne.SeverityError || e.profile.Type != typ || err != nil {
+	if e.severity == rebconnect.SeverityError || e.profile.Type != typ || err != nil {
 		return nil
 	}
 	host, port := splitAddress(e.profile.Address)
@@ -173,7 +173,7 @@ func fromLink(typ, text string) map[string]any {
 func checkOutbound(o map[string]any) (problems, warnings []string) {
 	for _, f := range foreignFields {
 		if _, set := o[f]; set {
-			problems = append(problems, f+": only Throne's window can set this")
+			problems = append(problems, f+": only RebConnect's window can set this")
 		}
 	}
 	typ, _ := o["type"].(string)
@@ -191,7 +191,7 @@ func checkOutbound(o map[string]any) (problems, warnings []string) {
 		problems = append(problems, need+": Enter the "+need)
 	}
 	if tag, _ := o["tag"].(string); strings.TrimSpace(tag) == "" {
-		warnings = append(warnings, "tag: The profile has no name, so Throne names it after its server")
+		warnings = append(warnings, "tag: The profile has no name, so RebConnect names it after its server")
 	}
 	return problems, warnings
 }
@@ -209,7 +209,7 @@ func (s *Server) getProfileConfig(_ context.Context, r *request) *response {
 		return fail(500, "internal", "%v", err)
 	}
 	canEdit, reason := editable(p, o)
-	return ok(throne.ProfileConfig{ID: p.ID, Type: p.Type, Name: p.Name, Outbound: raw, Link: shareLink(o), Editable: canEdit, Reason: reason})
+	return ok(rebconnect.ProfileConfig{ID: p.ID, Type: p.Type, Name: p.Name, Outbound: raw, Link: shareLink(o), Editable: canEdit, Reason: reason})
 }
 
 func (s *Server) putProfileConfig(_ context.Context, r *request) *response {
@@ -262,11 +262,11 @@ func (s *Server) putProfileConfig(_ context.Context, r *request) *response {
 	if strings.TrimSpace(p.Name) == "" {
 		p.Name = p.Address
 	}
-	s.logf("[Throne] Changed the configuration of %s", p.Name)
-	s.bump(throne.TopicProfiles)
+	s.logf("[RebConnect] Changed the configuration of %s", p.Name)
+	s.bump(rebconnect.TopicProfiles)
 	if s.state == "running" && s.running == p.ID && !s.restartNeeded {
 		s.restartNeeded = true
-		s.bump(throne.TopicStatus)
+		s.bump(rebconnect.TopicStatus)
 	}
 	if warnings == nil {
 		warnings = []string{}

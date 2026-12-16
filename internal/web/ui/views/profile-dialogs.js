@@ -13,7 +13,7 @@ function eligible(g) {
 
 function ImportResult({ result, groups }) {
   if (result.state === 'queued') {
-    return html`<div class="notice info"><div class="notice-body"><strong>The import carries on in Throne.</strong><span>The profiles appear when it has finished.</span></div></div>`;
+    return html`<div class="notice info"><div class="notice-body"><strong>The import carries on in RebConnect.</strong><span>The profiles appear when it has finished.</span></div></div>`;
   }
   const group = groups.find(g => g.id === result.group);
   const issues = result.issues || [];
@@ -55,7 +55,7 @@ export function ImportDialog({ groups, groupId, onClose, onDone }) {
       body = { as: 'url', url: url.trim() };
     } else if (mode === 'file') {
       if (file.size > MAX_IMPORT_BYTES) {
-        setError({ code: 'too_big', detail: `The file is ${formatBytes(file.size)}; the web UI sends at most ${formatBytes(MAX_IMPORT_BYTES)}. Import it with thronectl or in Throne's window.` });
+        setError({ code: 'too_big', detail: `The file is ${formatBytes(file.size)}; the web UI sends at most ${formatBytes(MAX_IMPORT_BYTES)}. Import it with rebctl or in RebConnect's window.` });
         return;
       }
       let content;
@@ -115,7 +115,7 @@ export function ImportDialog({ groups, groupId, onClose, onDone }) {
           <label for="import-url">URL</label>
           <input id="import-url" class="input" type="url" inputmode="url" spellcheck=${false} placeholder="https://…"
             value=${url} onInput=${e => setUrl(e.currentTarget.value)} />
-          <small class="muted">Throne downloads it once and imports what it returns. For a subscription, add a subscription group instead.</small>
+          <small class="muted">RebConnect downloads it once and imports what it returns. For a subscription, add a subscription group instead.</small>
         </div>`}
         <div class="field">
           <label for="import-group">Into group</label>
@@ -194,7 +194,7 @@ export function ProfileConfigDialog({ profile, onClose }) {
   return html`<${Dialog} title=${`Edit ${profile.name || 'profile'}`} onClose=${onClose} footer=${footer} busy=${!!busy} wide>
     ${!cfg && (res.error ? html`<${ErrorBox} error=${res.error} onRetry=${res.reload} />` : html`<${Loading} />`)}
     ${cfg && text !== null && html`<form id="profile-config-form" onSubmit=${submit}>
-      ${!editable && html`<${Notice} kind="info" icon="shield">${cfg.reason || "Only Throne's window can edit this profile."}<//>`}
+      ${!editable && html`<${Notice} kind="info" icon="shield">${cfg.reason || "Only RebConnect's window can edit this profile."}<//>`}
       <div class=${`field${parsed.error ? ' invalid' : ''}`}>
         <label for="profile-config-json">Outbound (${cfg.type})</label>
         <textarea id="profile-config-json" class="input mono" rows="14" spellcheck=${false} value=${text} readOnly=${!editable}
@@ -202,7 +202,7 @@ export function ProfileConfigDialog({ profile, onClose }) {
           onInput=${e => setText(e.currentTarget.value)}></textarea>
         ${parsed.error
           ? html`<small id="profile-config-json-err" class="field-error">${parsed.error}</small>`
-          : html`<small id="profile-config-json-help" class="field-help">The profile as Throne stores it. Its type stays ${cfg.type}.</small>`}
+          : html`<small id="profile-config-json-help" class="field-help">The profile as RebConnect stores it. Its type stays ${cfg.type}.</small>`}
       </div>
       <div class="field">
         <label for="profile-config-link">Share link</label>
@@ -243,7 +243,7 @@ export function GroupDialog({ subscription, onClose, onCreated }) {
       const u = r.update;
       if (u && u.ok === false) toast(`Added ${body.name}, but its first update failed.`, { kind: 'error', detail: u.error || '' });
       else if (u) toast(`Added ${body.name}: ${plural(u.added || 0, 'profile')}.`, { kind: 'success' });
-      else if (subscription && updateNow) toast(`Added ${body.name}. Its first update carries on in Throne.`);
+      else if (subscription && updateNow) toast(`Added ${body.name}. Its first update carries on in RebConnect.`);
       else toast(`Added ${body.name}.`, { kind: 'success' });
       onCreated(r.group);
     } catch (err) {

@@ -74,8 +74,8 @@ function KillSwitchInfo() {
   const err = status && status.kill_switch === 'failed' && status.kill_switch_error
     ? KILL_SWITCH_ERRORS[status.kill_switch_error] || status.kill_switch_error : '';
   return html`<div class="prose small">
-    <p>While the kill switch is on, Throne blocks every connection of its device that does not go through Throne, also while no profile runs. Loopback stays open, and so does the local network unless Throne is set otherwise. Replies to clients of the Throne API still get out, so this web UI keeps working; other programs, such as an SSH session from outside the local network, are cut off when it arms.</p>
-    <p>When it is on but cannot work, Throne refuses to start profiles until it works or is turned off.</p>
+    <p>While the kill switch is on, RebConnect blocks every connection of its device that does not go through RebConnect, also while no profile runs. Loopback stays open, and so does the local network unless RebConnect is set otherwise. Replies to clients of the RebConnect API still get out, so this web UI keeps working; other programs, such as an SSH session from outside the local network, are cut off when it arms.</p>
+    <p>When it is on but cannot work, RebConnect refuses to start profiles until it works or is turned off.</p>
     ${status && html`<p>Now: <strong>${KS_STATES[state] || state}</strong>${err ? ` — ${err}` : ''}${status.capabilities && !status.capabilities.kill_switch ? ' (not available on this device)' : ''}</p>`}
   </div>`;
 }
@@ -96,7 +96,7 @@ function GeoCard() {
       const r = await api.post('api/v1/geo-assets/update', body);
       const out = r.files || [];
       const failed = out.filter(f => !f.ok);
-      if (r.state === 'downloading') toast('The downloads carry on in Throne.');
+      if (r.state === 'downloading') toast('The downloads carry on in RebConnect.');
       else if (failed.length) {
         toast(`${failed.map(f => f.name).join(', ')} failed to download.`, {
           kind: 'error',
@@ -117,7 +117,7 @@ function GeoCard() {
     try {
       const r = await api.post('api/v1/rule-sets/update', { timeout: 90 });
       const failures = r.failures || [];
-      if (r.state === 'updating') toast('The rule-set update carries on in Throne.');
+      if (r.state === 'updating') toast('The rule-set update carries on in RebConnect.');
       else if (failures.length) {
         toast(`${r.updated || 0} rule-sets updated, ${failures.length} failed.`, {
           kind: 'error',
@@ -211,7 +211,7 @@ export function SettingsView() {
     if (body.kill_switch === true) {
       const ok = await confirmDialog({
         title: 'Turn on the kill switch',
-        message: "Throne then blocks every connection of its device that does not go through Throne, also while no profile runs. The Throne API and this web UI stay reachable, but other remote sessions, such as SSH from outside the local network, are cut off.",
+        message: "RebConnect then blocks every connection of its device that does not go through RebConnect, also while no profile runs. The RebConnect API and this web UI stay reachable, but other remote sessions, such as SSH from outside the local network, are cut off.",
         confirmLabel: 'Turn on',
       });
       if (!ok) return;
@@ -246,7 +246,7 @@ export function SettingsView() {
 
   return html`<div class=${dirty ? 'view has-savebar' : 'view'}>
     <h1 class="view-title">Settings</h1>
-    ${adminDenied && html`<${Notice} kind="info" icon="shield">Changing settings needs admin rights on Throne, so this page is read-only.<//>`}
+    ${adminDenied && html`<${Notice} kind="info" icon="shield">Changing settings needs admin rights on RebConnect, so this page is read-only.<//>`}
     <form class="settings" onSubmit=${e => { e.preventDefault(); save(); }}>
       ${groups.map(g => html`<section key=${g.title} class="card" aria-labelledby=${`sg-${g.title}`}>
         <div class="card-head"><h2 id=${`sg-${g.title}`}>${g.title}</h2></div>

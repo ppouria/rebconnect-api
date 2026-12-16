@@ -224,5 +224,5 @@ export function CopyButton({ text, label = 'Copy' }) {
 
 export function AdminHint({ show }) {
   if (!show) return null;
-  return html`<p class="muted small admin-hint"><${Icon} name="shield" size=${14} /> Needs admin rights on Throne (see the notice at the top).</p>`;
+  return html`<p class="muted small admin-hint"><${Icon} name="shield" size=${14} /> Needs admin rights on RebConnect (see the notice at the top).</p>`;
 }

@@ -283,7 +283,7 @@ func (ps *passwordStore) load() error {
 	} else {
 		line, _, _ := bytes.Cut(raw, []byte("\n"))
 		if h, err = parsePHC(string(line)); err != nil {
-			return fmt.Errorf("%s: %v; set a new password with 'thronectl web passwd'", ps.file, err)
+			return fmt.Errorf("%s: %v; set a new password with 'rebctl web passwd'", ps.file, err)
 		}
 	}
 	ps.mu.Lock()

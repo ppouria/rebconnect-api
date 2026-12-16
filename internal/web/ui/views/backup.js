@@ -68,7 +68,7 @@ async function startUpload(file) {
   pollToken = null;
   if (!file.size || file.size > MAX_RESTORE_BYTES) {
     const detail = file.size
-      ? `The web UI server takes archives up to ${formatBytes(MAX_RESTORE_BYTES)}; this one is ${formatBytes(file.size)}. Restore it in Throne's window.`
+      ? `The web UI server takes archives up to ${formatBytes(MAX_RESTORE_BYTES)}; this one is ${formatBytes(file.size)}. Restore it in RebConnect's window.`
       : 'The file is empty.';
     const code = file.size ? 'too_large' : 'empty_file';
     setState({ restore: { phase: 'failed', fileName: file.name, size: file.size, error: { code, detail } } });
@@ -111,9 +111,9 @@ async function applyRestore() {
   const ok = await confirmDialog({
     title: 'Restore from the archive',
     message: html`<div class="prose">
-      <p>Throne replaces these parts of its data with the archive's: <strong>${names}</strong>.</p>
+      <p>RebConnect replaces these parts of its data with the archive's: <strong>${names}</strong>.</p>
       <p>It stops the running profile first and restarts when it is done. This cannot be undone.</p>
-      ${r.parts.includes('settings') && html`<p class="small muted">Settings that belong to this device stay as they are: the Throne API, the inbound and ports, Tun, the kill switch, remembering the last profile, NTP, logging and the system proxy.</p>`}
+      ${r.parts.includes('settings') && html`<p class="small muted">Settings that belong to this device stay as they are: the RebConnect API, the inbound and ports, Tun, the kill switch, remembering the last profile, NTP, logging and the system proxy.</p>`}
     </div>`,
     confirmLabel: 'Restore and restart',
     danger: true,
@@ -124,8 +124,8 @@ async function applyRestore() {
     const res = await api.post(`api/v1/restores/${r.upload.id}/apply`, { parts: r.parts, timeout: 60 });
     setState({ restore: null });
     if (res.skipped_rules) toast(`${plural(res.skipped_rules, 'routing rule')} of the archive could not be read and were skipped.`);
-    if (res.restarting) waitForRestart('Throne is restarting after the restore…');
-    else if (res.state === 'applying') waitForRestart('Throne is restoring, then restarts…', { upGraceMs: 180000 });
+    if (res.restarting) waitForRestart('RebConnect is restarting after the restore…');
+    else if (res.state === 'applying') waitForRestart('RebConnect is restoring, then restarts…', { upGraceMs: 180000 });
     else toast('Restored.', { kind: 'success' });
   } catch (e) {
     patchRestore({ phase: 'ready', error: e });
@@ -146,7 +146,7 @@ function BackupCard({ disabled }) {
     try {
       const res = await request('POST', 'api/backup', { body: { parts: PARTS.map(p => p.id).filter(id => parts.has(id)) }, raw: true });
       const blob = await res.blob();
-      saveBlob(blob, filenameFrom(res, 'throne-backup.thrbackup'));
+      saveBlob(blob, filenameFrom(res, 'rebconnect-backup.thrbackup'));
       toast(`Backup saved (${formatBytes(blob.size)}).`, { kind: 'success' });
     } catch (e) {
       toastError(e, 'Backup failed');
@@ -207,9 +207,9 @@ function RestoreCard({ disabled }) {
     ${phase === 'uploading' && html`
       <p>Uploading <strong>${restore.fileName}</strong> (${formatBytes(restore.size)})…</p>
       <progress max="1" value=${restore.progress || 0} aria-label="Upload progress"></progress>
-      <p class="muted small">${Math.round((restore.progress || 0) * 100)}%${restore.progress >= 1 ? ' — Throne checks the archive…' : ''}</p>
+      <p class="muted small">${Math.round((restore.progress || 0) * 100)}%${restore.progress >= 1 ? ' — RebConnect checks the archive…' : ''}</p>
       <div class="actions"><button type="button" class="btn" onClick=${discardRestore}>Cancel</button></div>`}
-    ${phase === 'inspecting' && html`<p><${Spinner} small /> Throne checks the archive…</p>
+    ${phase === 'inspecting' && html`<p><${Spinner} small /> RebConnect checks the archive…</p>
       <div class="actions"><button type="button" class="btn" onClick=${discardRestore}>Discard</button></div>`}
     ${(phase === 'ready' || phase === 'applying') && archive && html`
       <dl class="facts">
@@ -224,7 +224,7 @@ function RestoreCard({ disabled }) {
           <input type="checkbox" checked=${(restore.parts || []).includes(p)} onChange=${() => togglePart(p)} />${PART_LABELS[p] || p}
         </label>`)}
       </fieldset>
-      ${(restore.parts || []).includes('settings') && html`<p class="muted small">Settings that belong to this device stay as they are: the Throne API, the inbound and ports, Tun, the kill switch, NTP, logging and the system proxy.</p>`}
+      ${(restore.parts || []).includes('settings') && html`<p class="muted small">Settings that belong to this device stay as they are: the RebConnect API, the inbound and ports, Tun, the kill switch, NTP, logging and the system proxy.</p>`}
       <${ErrorBox} error=${restore.error} />
       <div class="actions">
         <button type="button" class="btn danger" disabled=${disabled || phase === 'applying' || !(restore.parts || []).length} onClick=${applyRestore}>
@@ -245,7 +245,7 @@ export function BackupView() {
       <strong>Archives hold credentials in plain text.</strong>
       <span>They contain the profiles' credentials and the OTP secrets. Keep them where only you can read them.</span>
     <//>
-    ${adminDenied && html`<${Notice} kind="info" icon="shield">Backups and restores need admin rights on Throne.<//>`}
+    ${adminDenied && html`<${Notice} kind="info" icon="shield">Backups and restores need admin rights on RebConnect.<//>`}
     <div class="grid two">
       <${BackupCard} disabled=${disabled} />
       <${RestoreCard} disabled=${disabled} />

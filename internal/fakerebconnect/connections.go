@@ -1,4 +1,4 @@
-package fakethrone
+package fakerebconnect
 
 import (
 	"cmp"
@@ -8,11 +8,11 @@ import (
 	"strings"
 	"time"
 
-	throne "github.com/throneproj/Throne-api"
+	rebconnect "github.com/ppouria/rebconnect-api"
 )
 
 type connection struct {
-	throne.Connection
+	rebconnect.Connection
 	up, down int64 // the usual bytes per second while open
 	left     int   // seconds until it closes
 }
@@ -25,7 +25,7 @@ var processes = []struct{ name, path string }{
 }
 
 // track refreshes the connections as the core reports them once a second; s.mu is held.
-func (s *Server) track(p *throne.Profile) {
+func (s *Server) track(p *rebconnect.Profile) {
 	now := time.Now().UnixMilli()
 	if len(s.tracked) == 0 {
 		for range 24 {
@@ -68,7 +68,7 @@ func closeConnection(c *connection, at int64) {
 }
 
 // newConnection makes up a connection that opened at created; s.mu is held.
-func (s *Server) newConnection(p *throne.Profile, created int64) *connection {
+func (s *Server) newConnection(p *rebconnect.Profile, created int64) *connection {
 	pr := processes[s.rnd.IntN(len(processes))]
 	src, srcName := "127.0.0.1", "Local"
 	if s.tun {
@@ -78,7 +78,7 @@ func (s *Server) newConnection(p *throne.Profile, created int64) *connection {
 		src = fmt.Sprintf("192.168.1.%d", 20+s.rnd.IntN(30))
 		srcName, pr.name, pr.path = src, "", ""
 	}
-	c := &connection{Connection: throne.Connection{
+	c := &connection{Connection: rebconnect.Connection{
 		ID: fmt.Sprintf("%016x", s.rnd.Uint64()), CreatedAt: created, Network: "tcp", Protocol: "tls",
 		Source: fmt.Sprintf("%s:%d", src, 40000+s.rnd.IntN(25000)), SourceName: srcName,
 		Process: pr.name, ProcessPath: pr.path, Outbound: p.Name, OutboundTag: "proxy",
@@ -119,12 +119,12 @@ func (s *Server) newConnection(p *throne.Profile, created int64) *connection {
 }
 
 // connectionsView returns the connections as GET /v1/connections lists them; s.mu is held.
-func (s *Server) connectionsView() throne.Connections {
-	list := make([]throne.Connection, 0, len(s.tracked))
+func (s *Server) connectionsView() rebconnect.Connections {
+	list := make([]rebconnect.Connection, 0, len(s.tracked))
 	for _, c := range s.tracked {
 		list = append(list, c.Connection)
 	}
-	slices.SortStableFunc(list, func(a, b throne.Connection) int {
+	slices.SortStableFunc(list, func(a, b rebconnect.Connection) int {
 		if (a.ClosedAt == 0) != (b.ClosedAt == 0) {
 			if a.ClosedAt == 0 {
 				return -1
@@ -133,16 +133,16 @@ func (s *Server) connectionsView() throne.Connections {
 		}
 		return cmp.Compare(b.CreatedAt, a.CreatedAt)
 	})
-	return throne.Connections{Running: true, UpdatedAt: s.trackedAt, Connections: list[:min(len(list), 2000)]}
+	return rebconnect.Connections{Running: true, UpdatedAt: s.trackedAt, Connections: list[:min(len(list), 2000)]}
 }
 
 func (s *Server) getConnections(_ context.Context, _ *request) *response {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.state != "running" || s.profiles[s.running] == nil {
-		return ok(throne.Connections{Connections: []throne.Connection{}})
+		return ok(rebconnect.Connections{Connections: []rebconnect.Connection{}})
 	}
-	// Like Throne, a request keeps the list fresh for 10 s; the first one after a pause sees the old one.
+	// Like RebConnect, a request keeps the list fresh for 10 s; the first one after a pause sees the old one.
 	s.trackLease = time.Now().Add(10 * time.Second)
 	return ok(s.connectionsView())
 }

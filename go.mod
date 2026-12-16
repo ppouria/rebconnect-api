@@ -1,4 +1,4 @@
-module github.com/throneproj/Throne-api
+module github.com/ppouria/rebconnect-api
 
 go 1.25.0
 

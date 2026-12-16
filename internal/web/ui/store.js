@@ -25,7 +25,7 @@ export function sessionDefaults() {
   return {
     status: null,
     statusError: null,
-    throne: { reachable: true, code: '', message: '' },
+    rebconnect: { reachable: true, code: '', message: '' },
     gatewayLost: false,
     unavailable: null,
     restartWait: null,
@@ -42,7 +42,7 @@ let state = {
   auth: { authenticated: false, gateway: null },
   toasts: [],
   confirm: null,
-  adminNoticeDismissed: storageGet('throne.adminNoticeDismissed') === '1',
+  adminNoticeDismissed: storageGet('rebconnect.adminNoticeDismissed') === '1',
   ...sessionDefaults(),
 };
 const subscribers = new Set();
@@ -78,7 +78,7 @@ export function useStore(selector) {
 }
 
 export function useBlocked() {
-  return useStore(s => s.gatewayLost || !s.throne.reachable || !!s.unavailable || !!s.restartWait);
+  return useStore(s => s.gatewayLost || !s.rebconnect.reachable || !!s.unavailable || !!s.restartWait);
 }
 
 // Topics from the events stream; listeners get a Set of topic names.
@@ -177,7 +177,7 @@ class Loader {
 }
 
 // Loads fn() on mount and when deps change; reloads when one of `topics` arrives, or any topic while
-// the last load failed (so views recover when Throne is back).
+// the last load failed (so views recover when RebConnect is back).
 export function useResource(fn, { topics = [], deps = [], throttle = 0 } = {}) {
   const [result, setResult] = useState({ data: undefined, error: null, loading: true });
   const ref = useRef(null);

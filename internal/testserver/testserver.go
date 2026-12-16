@@ -1,4 +1,4 @@
-// Package testserver runs a Throne API server on a loopback port for tests, built on the
+// Package testserver runs a RebConnect API server on a loopback port for tests, built on the
 // wire package.
 package testserver
 
@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/throneproj/Throne-api/internal/wire"
+	"github.com/ppouria/rebconnect-api/internal/wire"
 )
 
 // Request is a request as the server received it.

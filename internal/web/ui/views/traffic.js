@@ -45,7 +45,7 @@ function Totals() {
         </label>`)}
       </div>
     </div>
-    ${disabled && html`<${Notice} kind="info">Traffic statistics are turned off in Throne. Turn them on in Throne's settings to see totals here.<//>`}
+    ${disabled && html`<${Notice} kind="info">Traffic statistics are turned off in RebConnect. Turn them on in RebConnect's settings to see totals here.<//>`}
     ${res.error && !disabled && html`<${ErrorBox} error=${res.error} onRetry=${res.reload} />`}
     ${!res.error && res.data === undefined && html`<${Loading} />`}
     ${res.data && !res.error && html`
@@ -82,7 +82,7 @@ export function TrafficView() {
     <h1 class="view-title">Traffic</h1>
     <section class="card" aria-labelledby="live-title">
       <div class="card-head"><h2 id="live-title">Live</h2><span class="muted small">Peak download ${formatBytes(peak)}/s</span></div>
-      ${!running && html`<p class="muted">No profile is running, so there is no traffic through Throne.</p>`}
+      ${!running && html`<p class="muted">No profile is running, so there is no traffic through RebConnect.</p>`}
       <${RateChart} samples=${rates} series=${LIVE_SERIES} height=${160} label="Traffic rate over the last two minutes" />
       <${ChartLegend} series=${LIVE_SERIES} sample=${last} />
       <p class="muted small">Updated every 2 seconds while this page is visible.</p>

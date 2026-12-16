@@ -40,7 +40,7 @@ function draftOf(route) {
   return d;
 }
 
-// The fields that differ from what Throne returned; inside `simple`, only the changed boxes.
+// The fields that differ from what RebConnect returned; inside `simple`, only the changed boxes.
 function changesOf(draft, base) {
   const out = {};
   for (const f of FIELDS) {
@@ -67,7 +67,7 @@ function jsonObjectError(text) {
 }
 
 function useOutbounds(schema) {
-  // Reads only these four: an older Throne ignores `fields` and sends whole profiles.
+  // Reads only these four: an older RebConnect ignores `fields` and sends whole profiles.
   const profilesRes = useResource(() => api.get('api/v1/profiles', { fields: 'id,group,name,type' }), { topics: ['profiles'], throttle: 5000 });
   const groupsRes = useResource(() => api.get('api/v1/groups'), { topics: ['groups'], throttle: 5000 });
   const profiles = profilesRes.data && profilesRes.data.profiles;
@@ -81,7 +81,7 @@ function useOutbounds(schema) {
       const g = byGroup.get(p.group);
       if (!g) continue;
       names.set(p.id, `[${g.label}] ${p.name}`);
-      // Throne refuses auto selectors as rule outbounds; a rule saved with one still shows its name.
+      // RebConnect refuses auto selectors as rule outbounds; a rule saved with one still shows its name.
       if (p.type === 'autoselector') continue;
       g.items.push(p);
       choices.add(p.id);
@@ -289,7 +289,7 @@ function RuleItem({ rule, index, count, summary, onToggle, onMove, onEdit, onDel
       <div class="rule-sum small">${summary.conds}</div>
       <div class="rule-sum small muted">${summary.action}</div>
       ${!custom && html`<div class="muted small">${endpoint
-        ? "Follows the profile's endpoints, which only Throne's window edits."
+        ? "Follows the profile's endpoints, which only RebConnect's window edits."
         : 'Its addresses and processes are edited in Basic.'}</div>`}
     </div>
     <div class="rule-actions">
@@ -471,7 +471,7 @@ export function RouteEditor({ id, onClose }) {
 
   return html`<div class=${dirty ? 'view view-route has-savebar' : 'view view-route'}>
     ${head}
-    ${adminDenied && html`<${Notice} kind="info" icon="shield">Editing routing profiles needs admin rights on Throne, so this page is read-only.<//>`}
+    ${adminDenied && html`<${Notice} kind="info" icon="shield">Editing routing profiles needs admin rights on RebConnect, so this page is read-only.<//>`}
     ${base.source_group_id >= 0 && html`<${Notice} kind="info">A subscription group provides this routing profile: its next update replaces the rules.<//>`}
     <form id="route-form" onSubmit=${save}>
       <fieldset class="editor-fields" disabled=${readOnly}>
@@ -507,7 +507,7 @@ export function RouteEditor({ id, onClose }) {
               <label class="check"><input type="checkbox" checked=${draft.auto_update} onChange=${e => update({ auto_update: e.currentTarget.checked })} />Update automatically</label>
             </div>
           </div>`}
-          ${(base.endpoints || NO_LIST).length > 0 && html`<p class="muted small">${base.endpoints.length === 1 ? 'An endpoint profile runs' : `${base.endpoints.length} endpoint profiles run`} alongside it. Only Throne's window edits them.</p>`}
+          ${(base.endpoints || NO_LIST).length > 0 && html`<p class="muted small">${base.endpoints.length === 1 ? 'An endpoint profile runs' : `${base.endpoints.length} endpoint profiles run`} alongside it. Only RebConnect's window edits them.</p>`}
         </section>
 
         ${structured && html`<section class="card" aria-labelledby="route-basic">
@@ -527,7 +527,7 @@ export function RouteEditor({ id, onClose }) {
             <h2 id="route-rules">Rules</h2>
             <button type="button" class="btn small" onClick=${addRule}><${Icon} name="plus" size=${16} />Add rule</button>
           </div>
-          <p class="muted small">Throne checks the rules from the top; the first that matches decides.</p>
+          <p class="muted small">RebConnect checks the rules from the top; the first that matches decides.</p>
           ${!draft.rules.length && html`<p class="empty">No rules: every connection goes to the default outbound.</p>`}
           ${draft.rules.length > 0 && html`<ol class="rule-list">
             ${draft.rules.map((r, i) => html`<${RuleItem} key=${r.key} rule=${r} index=${i} count=${draft.rules.length}
@@ -547,7 +547,7 @@ export function RouteEditor({ id, onClose }) {
           <div class="switch-row">
             <label for="route-raw-prevent">
               <span>Prevent modifications</span>
-              <small>Use the JSON as it is. Otherwise Throne still adds the rules its features need.</small>
+              <small>Use the JSON as it is. Otherwise RebConnect still adds the rules its features need.</small>
             </label>
             <input id="route-raw-prevent" type="checkbox" role="switch" class="toggle" checked=${draft.prevent_modifications}
               onChange=${e => update({ prevent_modifications: e.currentTarget.checked })} />
@@ -565,7 +565,7 @@ export function RouteEditor({ id, onClose }) {
               onChange=${e => setCustomDns(e.currentTarget.checked)} />
           </div>
           ${draft.custom_dns && draft.dns && html`<${DnsFields} dns=${draft.dns} onChange=${dns => update({ dns })} />`}
-          <p class="muted small">Local override, the hosts file, predefined answers and the advanced DNS settings always come from Throne's routing settings.</p>
+          <p class="muted small">Local override, the hosts file, predefined answers and the advanced DNS settings always come from RebConnect's routing settings.</p>
         </section>
       </fieldset>
     </form>

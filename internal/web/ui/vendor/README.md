@@ -1,6 +1,6 @@
 # Vendored libraries
 
-Served as they are by `thronectl web`; there is no build step.
+Served as they are by `rebctl web`; there is no build step.
 
 | File | Package | Source file |
 |---|---|---|

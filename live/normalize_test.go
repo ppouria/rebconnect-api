@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	throne "github.com/throneproj/Throne-api"
+	rebconnect "github.com/ppouria/rebconnect-api"
 )
 
 func statusJSON(latency, at, up, down int, version string) string {
@@ -135,7 +135,7 @@ func (f fakeCaller) Call(_ context.Context, method, path string, _ map[string]st
 func TestRecorderTranscript(t *testing.T) {
 	c := fakeCaller(func(method, path string, body any) (string, error) {
 		if method == "DELETE" {
-			return "", &throne.APIError{Status: 409, Code: throne.CodeBusy, Message: "translated text"}
+			return "", &rebconnect.APIError{Status: 409, Code: rebconnect.CodeBusy, Message: "translated text"}
 		}
 		return `{"id":31,"kind":"latency","state":"running","profile_ids":[4],"started_at":1760000000,"finished_at":0}`, nil
 	})

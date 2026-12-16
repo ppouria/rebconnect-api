@@ -16,7 +16,7 @@ import (
 // serveTLS runs a gateway with TLS on a real listener.
 func serveTLS(t *testing.T, edit func(s *Server)) string {
 	t.Helper()
-	s, err := New(Config{Throne: newScripted(), ThroneAddr: "127.0.0.1:9095", Listen: "127.0.0.1:0", StateDir: t.TempDir(),
+	s, err := New(Config{RebConnect: newScripted(), RebConnectAddr: "127.0.0.1:9095", Listen: "127.0.0.1:0", StateDir: t.TempDir(),
 		TLS: true})
 	if err != nil {
 		t.Fatal(err)

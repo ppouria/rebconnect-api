@@ -15,15 +15,15 @@ import (
 	"strings"
 	"time"
 
-	throne "github.com/throneproj/Throne-api"
+	rebconnect "github.com/ppouria/rebconnect-api"
 )
 
-// The scripts that 'thronectl completion SHELL' prints run
+// The scripts that 'rebctl completion SHELL' prints run
 //
-//	thronectl __complete WORD... CURRENT
+//	rebctl __complete WORD... CURRENT
 //
 // with the words after the program name, CURRENT being the word under the cursor up to the
-// cursor, "" after a space. thronectl prints a candidate per line, followed by a tab and a
+// cursor, "" after a space. rebctl prints a candidate per line, followed by a tab and a
 // description where it has one, then a last line ":N", N the sum of these directives:
 //
 //   - 1: no space after the candidate;
@@ -40,15 +40,15 @@ const (
 	directiveDirs
 )
 
-// completionWait bounds the requests to Throne for one completion.
+// completionWait bounds the requests to RebConnect for one completion.
 var completionWait = time.Second
 
 // completionShells are the shells completion prints a script for, and the script's file.
 var completionShells = []struct{ name, file string }{
-	{"bash", "thronectl.bash"},
-	{"zsh", "thronectl.zsh"},
-	{"fish", "thronectl.fish"},
-	{"powershell", "thronectl.ps1"},
+	{"bash", "rebctl.bash"},
+	{"zsh", "rebctl.zsh"},
+	{"fish", "rebctl.fish"},
+	{"powershell", "rebctl.ps1"},
 }
 
 //go:embed completions/*
@@ -92,17 +92,17 @@ type completer struct {
 	c      *cli
 	ctx    context.Context
 	seen   map[string]bool // the flags on the line
-	client *throne.Client
+	client *rebconnect.Client
 	opened bool
 }
 
-// api returns a client for Throne when thronectl finds a key as the other commands do,
+// api returns a client for RebConnect when rebctl finds a key as the other commands do,
 // or else nil.
-func (x *completer) api() *throne.Client {
+func (x *completer) api() *rebconnect.Client {
 	if !x.opened {
 		x.opened = true
 		// A key file on a share that is gone may not open for long: the deadline covers it.
-		keys, find := make(chan throne.Key, 1), completionKey
+		keys, find := make(chan rebconnect.Key, 1), completionKey
 		go func() {
 			if key, err := find(x.c); err == nil {
 				keys <- key
@@ -112,7 +112,7 @@ func (x *completer) api() *throne.Client {
 		select {
 		case key, ok := <-keys:
 			if ok {
-				x.client = throne.New(x.c.addr, key)
+				x.client = rebconnect.New(x.c.addr, key)
 			}
 		case <-x.ctx.Done():
 		}
@@ -122,14 +122,14 @@ func (x *completer) api() *throne.Client {
 
 // completionKey finds the key as the other commands do, but reads only a regular file: a
 // pipe or a device such as /dev/stdin would read the terminal the shell completes on.
-var completionKey = func(c *cli) (throne.Key, error) {
+var completionKey = func(c *cli) (rebconnect.Key, error) {
 	file := c.keyFile
-	if file == "" && c.getenv("THRONE_KEY") == "" {
-		file = c.getenv("THRONE_KEY_FILE")
+	if file == "" && c.getenv("REBCONNECT_KEY") == "" {
+		file = c.getenv("REBCONNECT_KEY_FILE")
 	}
 	if file != "" {
 		if fi, err := os.Stat(file); err != nil || !fi.Mode().IsRegular() {
-			return throne.Key{}, errors.New("no regular key file")
+			return rebconnect.Key{}, errors.New("no regular key file")
 		}
 	}
 	return c.key()
@@ -142,7 +142,7 @@ func (x *completer) run(v values, word string) completion {
 	return v(x, word)
 }
 
-// set takes the flags that tell where Throne is from the command line.
+// set takes the flags that tell where RebConnect is from the command line.
 func (x *completer) set(name, value string) {
 	switch name {
 	case "addr":
@@ -348,7 +348,7 @@ func findCommand(name string) *command {
 }
 
 func globalFlagSet() *flag.FlagSet {
-	fs := flag.NewFlagSet("thronectl", flag.ContinueOnError)
+	fs := flag.NewFlagSet("rebctl", flag.ContinueOnError)
 	new(cli).globalFlags(fs)
 	return fs
 }
@@ -358,7 +358,7 @@ func globalFlagSet() *flag.FlagSet {
 // defines them and does nothing else.
 func commandFlags(cmd *command) *flag.FlagSet {
 	c := &cli{stdin: strings.NewReader(""), stdout: io.Discard, stderr: io.Discard, getenv: func(string) string { return "" }}
-	fs := flag.NewFlagSet("thronectl "+cmd.name, flag.ContinueOnError)
+	fs := flag.NewFlagSet("rebctl "+cmd.name, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	fs.Usage = func() {}
 	cmd.run(c, fs, []string{"-h"})
@@ -424,7 +424,7 @@ var flagValues = map[string]values{
 	"name":     nil,
 	"ids":      commaList(profileIDs),
 	"max-age":  nil,
-	"by":       words(throne.TrafficByProfile, throne.TrafficByApp),
+	"by":       words(rebconnect.TrafficByProfile, rebconnect.TrafficByApp),
 	"since":    nil,
 	"url":      nil,
 	"o":        fileNames,
@@ -460,7 +460,7 @@ var argValues = map[string]func(args []string) values{
 	"route":      first(routeIDs),
 	"test": func(args []string) values {
 		if len(args) == 0 {
-			return words(string(throne.TestLatency), string(throne.TestIP), string(throne.TestSpeed))
+			return words(string(rebconnect.TestLatency), string(rebconnect.TestIP), string(rebconnect.TestSpeed))
 		}
 		return commaList(profileIDs)
 	},
@@ -614,12 +614,12 @@ func listItem(s string) string {
 }
 
 var partDescs = map[string]string{
-	throne.PartProfiles: "groups and profiles",
-	throne.PartRoutes:   "routing profiles and their rules",
-	throne.PartSettings: "settings",
-	throne.PartOTP:      "OTP accounts, secrets included",
-	throne.PartIPLists:  "IP lists and IP scans",
-	throne.PartIcons:    "icon files",
+	rebconnect.PartProfiles: "groups and profiles",
+	rebconnect.PartRoutes:   "routing profiles and their rules",
+	rebconnect.PartSettings: "settings",
+	rebconnect.PartOTP:      "OTP accounts, secrets included",
+	rebconnect.PartIPLists:  "IP lists and IP scans",
+	rebconnect.PartIcons:    "icon files",
 }
 
 func backupPartNames(_ *completer, word string) completion {
@@ -628,7 +628,7 @@ func backupPartNames(_ *completer, word string) completion {
 		res.cands = append(res.cands, candidate{p, partDescs[p]})
 	}
 	if strings.HasPrefix(word, "ip-") {
-		res.cands = append(res.cands, candidate{"ip-lists", partDescs[throne.PartIPLists]})
+		res.cands = append(res.cands, candidate{"ip-lists", partDescs[rebconnect.PartIPLists]})
 	}
 	return res
 }
@@ -675,7 +675,7 @@ func callPaths(method string) values {
 }
 
 // settingNames are the settings of spec/api.md, true for those that take true or false.
-// Completion offers them when Throne does not answer.
+// Completion offers them when RebConnect does not answer.
 var settingNames = map[string]bool{
 	"remember_enable":             true,
 	"log_level":                   false,
@@ -708,7 +708,7 @@ var settingNames = map[string]bool{
 	"ntp_interval":                false,
 }
 
-// settingValues completes setting names, those of Throne when it answers, leaving out
+// settingValues completes setting names, those of RebConnect when it answers, leaving out
 // those given; with assign, as NAME= for settings set, or the values of a bool setting
 // after the =.
 func settingValues(assign bool, given []string) values {
@@ -762,9 +762,9 @@ func settingValues(assign bool, given []string) values {
 	}
 }
 
-// fromThrone completes IDs with what Throne lists, keeping the items that cand accepts.
-// Without a key, or when Throne does not answer in time, there are none.
-func fromThrone[T any](list func(*throne.Client, context.Context) ([]T, error), cand func(T) (candidate, bool)) values {
+// fromRebConnect completes IDs with what RebConnect lists, keeping the items that cand accepts.
+// Without a key, or when RebConnect does not answer in time, there are none.
+func fromRebConnect[T any](list func(*rebconnect.Client, context.Context) ([]T, error), cand func(T) (candidate, bool)) values {
 	return func(x *completer, word string) completion {
 		if strings.Trim(word, "0123456789") != "" {
 			return completion{}
@@ -788,27 +788,27 @@ func fromThrone[T any](list func(*throne.Client, context.Context) ([]T, error), 
 }
 
 var (
-	profileIDs = fromThrone(func(cl *throne.Client, ctx context.Context) ([]throne.Profile, error) {
-		return cl.Profiles(ctx, throne.Selection{})
-	}, func(p throne.Profile) (candidate, bool) {
+	profileIDs = fromRebConnect(func(cl *rebconnect.Client, ctx context.Context) ([]rebconnect.Profile, error) {
+		return cl.Profiles(ctx, rebconnect.Selection{})
+	}, func(p rebconnect.Profile) (candidate, bool) {
 		return candidate{strconv.Itoa(p.ID), p.Name}, true
 	})
-	groupIDs = fromThrone((*throne.Client).Groups, func(g throne.Group) (candidate, bool) {
+	groupIDs = fromRebConnect((*rebconnect.Client).Groups, func(g rebconnect.Group) (candidate, bool) {
 		return candidate{strconv.Itoa(g.ID), g.Name}, true
 	})
-	subscriptionIDs = fromThrone((*throne.Client).Groups, func(g throne.Group) (candidate, bool) {
+	subscriptionIDs = fromRebConnect((*rebconnect.Client).Groups, func(g rebconnect.Group) (candidate, bool) {
 		return candidate{strconv.Itoa(g.ID), g.Name}, g.Subscription
 	})
-	routeIDs = fromThrone((*throne.Client).Routes, func(r throne.Route) (candidate, bool) {
+	routeIDs = fromRebConnect((*rebconnect.Client).Routes, func(r rebconnect.Route) (candidate, bool) {
 		if r.Active {
 			return candidate{strconv.Itoa(r.ID), r.Name + " (active)"}, true
 		}
 		return candidate{strconv.Itoa(r.ID), r.Name}, true
 	})
-	jobIDs = fromThrone((*throne.Client).Jobs, func(j throne.Job) (candidate, bool) {
+	jobIDs = fromRebConnect((*rebconnect.Client).Jobs, func(j rebconnect.Job) (candidate, bool) {
 		return candidate{strconv.Itoa(j.ID), fmt.Sprintf("%s test, %s", j.Kind, j.State)}, true
 	})
-	runningJobIDs = fromThrone((*throne.Client).Jobs, func(j throne.Job) (candidate, bool) {
-		return candidate{strconv.Itoa(j.ID), fmt.Sprintf("%s test", j.Kind)}, j.State == throne.JobRunning
+	runningJobIDs = fromRebConnect((*rebconnect.Client).Jobs, func(j rebconnect.Job) (candidate, bool) {
+		return candidate{strconv.Itoa(j.ID), fmt.Sprintf("%s test", j.Kind)}, j.State == rebconnect.JobRunning
 	})
 )

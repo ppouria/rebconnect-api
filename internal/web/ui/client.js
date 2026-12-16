@@ -1,6 +1,6 @@
 // The session token from POST /auth/login. Cookies are not port-scoped, so the token is the second secret:
 // it lives in this origin's storage only, and every request (EventSource via ?token=) carries it.
-const TOKEN_KEY = 'throne-web-token';
+const TOKEN_KEY = 'rebconnect-web-token';
 let token = '';
 try {
   token = localStorage.getItem(TOKEN_KEY) || '';

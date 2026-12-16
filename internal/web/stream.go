@@ -11,11 +11,11 @@ import (
 	"sync"
 	"time"
 
-	throne "github.com/throneproj/Throne-api"
+	rebconnect "github.com/ppouria/rebconnect-api"
 )
 
-// allTopics are the topics of /v1/events, in Throne's order.
-var allTopics = []string{throne.TopicStatus, throne.TopicGroups, throne.TopicProfiles, throne.TopicTests, throne.TopicSettings}
+// allTopics are the topics of /v1/events, in RebConnect's order.
+var allTopics = []string{rebconnect.TopicStatus, rebconnect.TopicGroups, rebconnect.TopicProfiles, rebconnect.TopicTests, rebconnect.TopicSettings}
 
 const (
 	logBacklog = 500 // lines of the first lines event
@@ -65,23 +65,23 @@ func (sw *sseWriter) flush() error {
 	return err
 }
 
-// throneState is the data of a throne event.
-type throneState struct {
+// rebconnectState is the data of a rebconnect event.
+type rebconnectState struct {
 	Reachable bool   `json:"reachable"`
 	Code      string `json:"code,omitempty"`
 	Message   string `json:"message,omitempty"`
 }
 
-func (s *Server) unreachable(err error) *throneState {
+func (s *Server) unreachable(err error) *rebconnectState {
 	_, code, message := s.classify(err)
-	return &throneState{Code: code, Message: message}
+	return &rebconnectState{Code: code, Message: message}
 }
 
-// transient says whether an error of a stream's call to Throne is worth retrying: any
-// but an API error other than 503, which Throne answers while it starts, restarts or
+// transient says whether an error of a stream's call to RebConnect is worth retrying: any
+// but an API error other than 503, which RebConnect answers while it starts, restarts or
 // exits.
 func transient(err error) bool {
-	var apiErr *throne.APIError
+	var apiErr *rebconnect.APIError
 	return !errors.As(err, &apiErr) || apiErr.Status == http.StatusServiceUnavailable
 }
 
@@ -97,15 +97,15 @@ func sleep(ctx context.Context, d time.Duration) bool {
 	}
 }
 
-// hub follows Throne's /v1/events for every /api/events stream, while there is one.
+// hub follows RebConnect's /v1/events for every /api/events stream, while there is one.
 type hub struct {
 	s    *Server
 	mu   sync.Mutex
 	subs map[*eventSub]struct{}
 	gen  uint64
 	stop context.CancelFunc
-	// down is Throne's state while the hub cannot reach it, else nil.
-	down *throneState
+	// down is RebConnect's state while the hub cannot reach it, else nil.
+	down *rebconnectState
 }
 
 func newHub(s *Server) *hub {
@@ -117,17 +117,17 @@ func newHub(s *Server) *hub {
 type eventSub struct {
 	mu     sync.Mutex
 	topics map[string]bool
-	throne *throneState
+	rebconnect *rebconnectState
 	wake   chan struct{}
 }
 
-func (sub *eventSub) add(topics []string, st *throneState) {
+func (sub *eventSub) add(topics []string, st *rebconnectState) {
 	sub.mu.Lock()
 	for _, t := range topics {
 		sub.topics[t] = true
 	}
 	if st != nil {
-		sub.throne = st
+		sub.rebconnect = st
 	}
 	sub.mu.Unlock()
 	select {
@@ -136,8 +136,8 @@ func (sub *eventSub) add(topics []string, st *throneState) {
 	}
 }
 
-// write writes the pending events. Topics that changed before Throne went away go
-// first; after it came back, the throne event goes first, since every topic follows it.
+// write writes the pending events. Topics that changed before RebConnect went away go
+// first; after it came back, the rebconnect event goes first, since every topic follows it.
 func (sub *eventSub) write(sw *sseWriter) error {
 	sub.mu.Lock()
 	var topics []string
@@ -147,11 +147,11 @@ func (sub *eventSub) write(sw *sseWriter) error {
 		}
 	}
 	clear(sub.topics)
-	st := sub.throne
-	sub.throne = nil
+	st := sub.rebconnect
+	sub.rebconnect = nil
 	sub.mu.Unlock()
 	if st != nil && st.Reachable {
-		if err := sw.event("throne", st); err != nil {
+		if err := sw.event("rebconnect", st); err != nil {
 			return err
 		}
 		st = nil
@@ -162,12 +162,12 @@ func (sub *eventSub) write(sw *sseWriter) error {
 		}
 	}
 	if st != nil {
-		return sw.event("throne", st)
+		return sw.event("rebconnect", st)
 	}
 	return nil
 }
 
-// subscribe adds a stream, which starts with every topic, and starts following Throne
+// subscribe adds a stream, which starts with every topic, and starts following RebConnect
 // if this is the first.
 func (h *hub) subscribe() *eventSub {
 	sub := &eventSub{topics: map[string]bool{}, wake: make(chan struct{}, 1)}
@@ -184,7 +184,7 @@ func (h *hub) subscribe() *eventSub {
 	return sub
 }
 
-// unsubscribe removes a stream; without streams the hub stops following Throne and
+// unsubscribe removes a stream; without streams the hub stops following RebConnect and
 // forgets what it knew.
 func (h *hub) unsubscribe(sub *eventSub) {
 	h.mu.Lock()
@@ -199,7 +199,7 @@ func (h *hub) unsubscribe(sub *eventSub) {
 
 // broadcast passes topics and a reachability change to every stream, unless the loop
 // of generation gen was stopped meanwhile.
-func (h *hub) broadcast(gen uint64, topics []string, st *throneState) {
+func (h *hub) broadcast(gen uint64, topics []string, st *rebconnectState) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if gen != h.gen {
@@ -210,8 +210,8 @@ func (h *hub) broadcast(gen uint64, topics []string, st *throneState) {
 	}
 }
 
-// lost records that Throne is unreachable; streams hear of it when the reason changes.
-func (h *hub) lost(gen uint64, st *throneState) {
+// lost records that RebConnect is unreachable; streams hear of it when the reason changes.
+func (h *hub) lost(gen uint64, st *rebconnectState) {
 	h.mu.Lock()
 	if gen != h.gen || (h.down != nil && *h.down == *st) {
 		h.mu.Unlock()
@@ -222,7 +222,7 @@ func (h *hub) lost(gen uint64, st *throneState) {
 	h.broadcast(gen, nil, st)
 }
 
-// reached records that Throne answered; after an outage every stream gets the news and
+// reached records that RebConnect answered; after an outage every stream gets the news and
 // every topic.
 func (h *hub) reached(gen uint64) {
 	h.mu.Lock()
@@ -232,11 +232,11 @@ func (h *hub) reached(gen uint64) {
 	}
 	h.mu.Unlock()
 	if was != nil {
-		h.broadcast(gen, allTopics, &throneState{Reachable: true})
+		h.broadcast(gen, allTopics, &rebconnectState{Reachable: true})
 	}
 }
 
-// run follows Throne until ctx ends: long polls of /v1/events, or for a Throne without
+// run follows RebConnect until ctx ends: long polls of /v1/events, or for a RebConnect without
 // them, polls of /v1/status.
 func (h *hub) run(ctx context.Context, gen uint64) {
 	var p eventPoll
@@ -258,7 +258,7 @@ func (h *hub) run(ctx context.Context, gen uint64) {
 	}
 }
 
-// eventPoll is where the hub stands in Throne's events.
+// eventPoll is where the hub stands in RebConnect's events.
 type eventPoll struct {
 	instance string
 	cursor   int64
@@ -269,8 +269,8 @@ type eventPoll struct {
 
 func (h *hub) pollEvents(ctx context.Context, gen uint64, p *eventPoll) error {
 	start := time.Now()
-	ev, err := h.s.throne.Events(ctx, throne.EventsQuery{Instance: p.instance, After: p.cursor, Wait: h.s.t.eventsWait})
-	if throne.ErrorCode(err) == throne.CodeNotFound {
+	ev, err := h.s.rebconnect.Events(ctx, rebconnect.EventsQuery{Instance: p.instance, After: p.cursor, Wait: h.s.t.eventsWait})
+	if rebconnect.ErrorCode(err) == rebconnect.CodeNotFound {
 		h.reached(gen)
 		p.legacy, p.full = true, time.Now()
 		return nil
@@ -291,7 +291,7 @@ func (h *hub) pollEvents(ctx context.Context, gen uint64, p *eventPoll) error {
 }
 
 func (h *hub) pollStatus(ctx context.Context, gen uint64, p *eventPoll) error {
-	resp, err := h.s.throne.Send(ctx, http.MethodGet, "/v1/status", nil, nil)
+	resp, err := h.s.rebconnect.Send(ctx, http.MethodGet, "/v1/status", nil, nil)
 	if err != nil {
 		return err
 	}
@@ -301,7 +301,7 @@ func (h *hub) pollStatus(ctx context.Context, gen uint64, p *eventPoll) error {
 		p.full = time.Now()
 		h.broadcast(gen, allTopics, nil)
 	case p.status != nil && string(p.status) != string(resp.Body):
-		h.broadcast(gen, []string{throne.TopicStatus}, nil)
+		h.broadcast(gen, []string{rebconnect.TopicStatus}, nil)
 	}
 	p.status = resp.Body
 	sleep(ctx, h.s.t.statusPoll)
@@ -344,7 +344,7 @@ type sseEvent struct {
 }
 
 type logLines struct {
-	Lines   []throne.LogLine `json:"lines"`
+	Lines   []rebconnect.LogLine `json:"lines"`
 	Dropped int64            `json:"dropped"`
 }
 
@@ -383,7 +383,7 @@ func (s *Server) handleLogs(w http.ResponseWriter, r *http.Request, sess *sessio
 	}
 }
 
-// logFollower follows Throne's log for every /api/logs stream, while there is one, over
+// logFollower follows RebConnect's log for every /api/logs stream, while there is one, over
 // a single connection. It keeps the newest lines for the streams that start later.
 type logFollower struct {
 	s    *Server
@@ -392,9 +392,9 @@ type logFollower struct {
 	gen  uint64
 	stop context.CancelFunc
 	// ring holds the newest lines once loaded, which the first answer does.
-	ring   []throne.LogLine
+	ring   []rebconnect.LogLine
 	loaded bool
-	down   *throneState
+	down   *rebconnectState
 }
 
 func newLogFollower(s *Server) *logFollower {
@@ -415,7 +415,7 @@ func (sub *logSub) push(name string, data any) {
 	sub.mu.Lock()
 	if n := len(sub.queue); name == "lines" && n > 0 && sub.queue[n-1].name == "lines" {
 		last, next := sub.queue[n-1].data.(logLines), data.(logLines)
-		merged := append(append([]throne.LogLine(nil), last.Lines...), next.Lines...)
+		merged := append(append([]rebconnect.LogLine(nil), last.Lines...), next.Lines...)
 		dropped := last.Dropped + next.Dropped
 		if cut := len(merged) - logBacklog; cut > 0 {
 			merged, dropped = merged[cut:], dropped+int64(cut)
@@ -460,7 +460,7 @@ func (f *logFollower) subscribe() *logSub {
 		sub.push("lines", logLines{slices.Clone(f.ring), 0})
 	}
 	if f.down != nil {
-		sub.push("throne", f.down)
+		sub.push("rebconnect", f.down)
 	}
 	f.subs[sub] = struct{}{}
 	if f.stop == nil {
@@ -490,22 +490,22 @@ func (f *logFollower) halt() {
 	f.gen++
 }
 
-// run follows the log until ctx ends or Throne answers with an error that retrying does
+// run follows the log until ctx ends or RebConnect answers with an error that retrying does
 // not mend.
 func (f *logFollower) run(ctx context.Context, gen uint64) {
 	var instance string
 	var cursor int64
 	var more bool
 	for ctx.Err() == nil {
-		q := throne.LogQuery{Limit: logBacklog}
+		q := rebconnect.LogQuery{Limit: logBacklog}
 		if instance != "" {
-			q = throne.LogQuery{Instance: instance, After: cursor, Limit: logPage}
+			q = rebconnect.LogQuery{Instance: instance, After: cursor, Limit: logPage}
 			if !more {
 				q.Wait = f.s.t.eventsWait
 			}
 		}
 		start := time.Now()
-		l, err := f.s.throne.Logs(ctx, q)
+		l, err := f.s.rebconnect.Logs(ctx, q)
 		if ctx.Err() != nil {
 			return
 		}
@@ -528,8 +528,8 @@ func (f *logFollower) run(ctx context.Context, gen uint64) {
 }
 
 // got passes on an answer: the first is the backlog, one of another instance means that
-// Throne restarted.
-func (f *logFollower) got(gen uint64, instance string, l *throne.Logs) {
+// RebConnect restarted.
+func (f *logFollower) got(gen uint64, instance string, l *rebconnect.Logs) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if gen != f.gen {
@@ -537,11 +537,11 @@ func (f *logFollower) got(gen uint64, instance string, l *throne.Logs) {
 	}
 	if f.down != nil {
 		f.down = nil
-		f.each(func(sub *logSub) { sub.push("throne", &throneState{Reachable: true}) })
+		f.each(func(sub *logSub) { sub.push("rebconnect", &rebconnectState{Reachable: true}) })
 	}
 	lines := l.Lines
 	if lines == nil {
-		lines = []throne.LogLine{}
+		lines = []rebconnect.LogLine{}
 	}
 	switch {
 	case !f.loaded || l.Instance != instance:
@@ -560,22 +560,22 @@ func (f *logFollower) got(gen uint64, instance string, l *throne.Logs) {
 }
 
 // keepNewest returns the newest logBacklog lines.
-func keepNewest(lines []throne.LogLine) []throne.LogLine {
+func keepNewest(lines []rebconnect.LogLine) []rebconnect.LogLine {
 	if cut := len(lines) - logBacklog; cut > 0 {
 		return append(lines[:0:0], lines[cut:]...)
 	}
 	return lines
 }
 
-// lost tells the streams that Throne is unreachable, when the reason changes.
-func (f *logFollower) lost(gen uint64, st *throneState) {
+// lost tells the streams that RebConnect is unreachable, when the reason changes.
+func (f *logFollower) lost(gen uint64, st *rebconnectState) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if gen != f.gen || (f.down != nil && *f.down == *st) {
 		return
 	}
 	f.down = st
-	f.each(func(sub *logSub) { sub.push("throne", st) })
+	f.each(func(sub *logSub) { sub.push("rebconnect", st) })
 }
 
 // fail ends every stream with an error event, and stops.

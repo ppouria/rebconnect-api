@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	cookieName      = "throne_web"
+	cookieName      = "rebconnect_web"
 	sessionIdle     = 12 * time.Hour
 	sessionLifetime = 7 * 24 * time.Hour
 	maxSessions     = 64

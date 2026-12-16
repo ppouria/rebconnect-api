@@ -1,4 +1,4 @@
-package throne_test
+package rebconnect_test
 
 import (
 	"context"
@@ -18,9 +18,9 @@ import (
 	"time"
 	"unicode/utf16"
 
-	throne "github.com/throneproj/Throne-api"
-	"github.com/throneproj/Throne-api/internal/testserver"
-	"github.com/throneproj/Throne-api/internal/wire"
+	rebconnect "github.com/ppouria/rebconnect-api"
+	"github.com/ppouria/rebconnect-api/internal/testserver"
+	"github.com/ppouria/rebconnect-api/internal/wire"
 )
 
 // Keys from spec/vectors/v1.json.
@@ -37,9 +37,9 @@ const statusJSON = `{"state":"running","profile":{"id":0,"group":0,"name":"DE Fr
 	`"inbound":{"enabled":true,"address":"127.0.0.1","port":2080},"version":"1.4.0",` +
 	`"capabilities":{"tun":true,"kill_switch":false,"headless":true},"restart_needed":true,"degraded":null}`
 
-func mustKey(t *testing.T, text string) throne.Key {
+func mustKey(t *testing.T, text string) rebconnect.Key {
 	t.Helper()
-	k, err := throne.ParseKey(text)
+	k, err := rebconnect.ParseKey(text)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,10 +79,10 @@ func always(resp *testserver.Response) func(*testserver.Request) *testserver.Res
 	return func(*testserver.Request) *testserver.Response { return resp }
 }
 
-func serve(t *testing.T, h testserver.Handler) (*throne.Client, *testserver.Server) {
+func serve(t *testing.T, h testserver.Handler) (*rebconnect.Client, *testserver.Server) {
 	t.Helper()
 	srv := testserver.Start(t, testserver.Config{Key: testKey, Handler: h})
-	return throne.New(srv.Addr, mustKey(t, testKey)), srv
+	return rebconnect.New(srv.Addr, mustKey(t, testKey)), srv
 }
 
 // block holds a request until the server closes.
@@ -107,7 +107,7 @@ func jsonEqual(t *testing.T, what string, got json.RawMessage, want string) {
 
 func TestParseKey(t *testing.T) {
 	for i, text := range []string{testKey, " " + testKey + "\n", "\t" + testKey + "\r\n"} {
-		if _, err := throne.ParseKey(text); err != nil {
+		if _, err := rebconnect.ParseKey(text); err != nil {
 			t.Errorf("valid key %d: %v", i, err)
 		}
 	}
@@ -123,7 +123,7 @@ func TestParseKey(t *testing.T) {
 		base64.RawURLEncoding.EncodeToString(make([]byte, 33)),
 	}
 	for i, text := range invalid {
-		_, err := throne.ParseKey(text)
+		_, err := rebconnect.ParseKey(text)
 		if err == nil {
 			t.Errorf("invalid key %d accepted", i)
 			continue
@@ -139,8 +139,8 @@ func TestKeyIsNeverPrinted(t *testing.T) {
 	raw, _ := base64.RawURLEncoding.DecodeString(testKey)
 	secrets := []string{testKey, hex.EncodeToString(raw), strings.ToUpper(hex.EncodeToString(raw)),
 		string(raw), fmt.Sprint(raw[:8])[1:15]}
-	client := throne.New("127.0.0.1:1", k)
-	values := []any{k, &k, []throne.Key{k}, struct{ k throne.Key }{k}, struct{ K throne.Key }{k}, client, *client}
+	client := rebconnect.New("127.0.0.1:1", k)
+	values := []any{k, &k, []rebconnect.Key{k}, struct{ k rebconnect.Key }{k}, struct{ K rebconnect.Key }{k}, client, *client}
 	for _, v := range values {
 		for _, verb := range []string{"%v", "%+v", "%#v", "%s", "%x", "%X", "%q", "%d"} {
 			out := fmt.Sprintf(verb, v)
@@ -163,24 +163,24 @@ func TestReadKeyFile(t *testing.T) {
 	if err := os.WriteFile(good, []byte("\xEF\xBB\xBF"+testKey+"\r\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := throne.ReadKeyFile(good); err != nil {
+	if _, err := rebconnect.ReadKeyFile(good); err != nil {
 		t.Fatalf("key file with a BOM and CRLF: %v", err)
 	}
 	bad := filepath.Join(dir, "bad")
 	if err := os.WriteFile(bad, []byte("not-a-key-but-secret"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := throne.ReadKeyFile(bad)
+	_, err := rebconnect.ReadKeyFile(bad)
 	if err == nil || !strings.Contains(err.Error(), bad) || strings.Contains(err.Error(), "secret") {
 		t.Fatalf("invalid key file: err = %v", err)
 	}
-	if _, err := throne.ReadKeyFile(filepath.Join(dir, "missing")); !errors.Is(err, os.ErrNotExist) {
+	if _, err := rebconnect.ReadKeyFile(filepath.Join(dir, "missing")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("missing key file: err = %v", err)
 	}
 }
 
-// TestReadKeyFileEncodings checks that ReadKeyFile reads the encodings Throne reads, such
-// as the UTF-16 that Windows PowerShell writes, and tells them apart as Throne does.
+// TestReadKeyFileEncodings checks that ReadKeyFile reads the encodings RebConnect reads, such
+// as the UTF-16 that Windows PowerShell writes, and tells them apart as RebConnect does.
 func TestReadKeyFileEncodings(t *testing.T) {
 	encode := func(order binary.AppendByteOrder, unit int, text string) []byte {
 		var b []byte
@@ -222,7 +222,7 @@ func TestReadKeyFileEncodings(t *testing.T) {
 		if err := os.WriteFile(file, tt.data, 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := throne.ReadKeyFile(file); (err == nil) != tt.ok {
+		if _, err := rebconnect.ReadKeyFile(file); (err == nil) != tt.ok {
 			t.Errorf("%s: err = %v", tt.name, err)
 		}
 	}
@@ -236,15 +236,15 @@ func TestFromEnv(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	t.Setenv("THRONE_ADDR", srv.Addr)
-	t.Setenv("THRONE_KEY", testKey)
-	t.Setenv("THRONE_KEY_FILE", filepath.Join(t.TempDir(), "missing"))
-	for _, step := range []string{"THRONE_KEY", "THRONE_KEY_FILE"} {
-		if step == "THRONE_KEY_FILE" {
-			t.Setenv("THRONE_KEY", "")
-			t.Setenv("THRONE_KEY_FILE", keyFile)
+	t.Setenv("REBCONNECT_ADDR", srv.Addr)
+	t.Setenv("REBCONNECT_KEY", testKey)
+	t.Setenv("REBCONNECT_KEY_FILE", filepath.Join(t.TempDir(), "missing"))
+	for _, step := range []string{"REBCONNECT_KEY", "REBCONNECT_KEY_FILE"} {
+		if step == "REBCONNECT_KEY_FILE" {
+			t.Setenv("REBCONNECT_KEY", "")
+			t.Setenv("REBCONNECT_KEY_FILE", keyFile)
 		}
-		c, err := throne.FromEnv()
+		c, err := rebconnect.FromEnv()
 		if err != nil {
 			t.Fatalf("%s: %v", step, err)
 		}
@@ -253,14 +253,14 @@ func TestFromEnv(t *testing.T) {
 		}
 	}
 
-	t.Setenv("THRONE_KEY", "")
-	t.Setenv("THRONE_KEY_FILE", "")
-	if _, err := throne.FromEnv(); err == nil || !strings.Contains(err.Error(), "THRONE_KEY") {
+	t.Setenv("REBCONNECT_KEY", "")
+	t.Setenv("REBCONNECT_KEY_FILE", "")
+	if _, err := rebconnect.FromEnv(); err == nil || !strings.Contains(err.Error(), "REBCONNECT_KEY") {
 		t.Fatalf("no key: err = %v", err)
 	}
-	t.Setenv("THRONE_KEY", "secret-but-invalid")
-	if _, err := throne.FromEnv(); err == nil || strings.Contains(err.Error(), "secret") {
-		t.Fatalf("invalid THRONE_KEY: err = %v", err)
+	t.Setenv("REBCONNECT_KEY", "secret-but-invalid")
+	if _, err := rebconnect.FromEnv(); err == nil || strings.Contains(err.Error(), "secret") {
+		t.Fatalf("invalid REBCONNECT_KEY: err = %v", err)
 	}
 }
 
@@ -272,20 +272,20 @@ func TestStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 	on := true
-	want := &throne.Status{
-		State: throne.StateRunning,
-		Profile: &throne.Profile{ID: 0, Group: 0, Name: "DE Frankfurt", Type: "vless",
+	want := &rebconnect.Status{
+		State: rebconnect.StateRunning,
+		Profile: &rebconnect.Profile{ID: 0, Group: 0, Name: "DE Frankfurt", Type: "vless",
 			Address: "de1.example.com:443", LatencyMS: 85, LatencyAt: 1760000000, DownloadBPS: 48300000,
 			UploadBPS: 9100000, Country: "DE", IPOut: "203.0.113.7", TrafficUp: 1048576,
 			TrafficDown: 73400320, Running: true},
 		Tun: true,
-		// A Throne without group routing leaves source_group_id out.
-		Route:         throne.Route{ID: 1, Name: "Default", Active: true, SourceGroupID: -1},
+		// A RebConnect without group routing leaves source_group_id out.
+		Route:         rebconnect.Route{ID: 1, Name: "Default", Active: true, SourceGroupID: -1},
 		KillSwitch:    "off",
 		Core:          true,
-		Inbound:       throne.Inbound{Enabled: true, Address: "127.0.0.1", Port: 2080},
+		Inbound:       rebconnect.Inbound{Enabled: true, Address: "127.0.0.1", Port: 2080},
 		Version:       "1.4.0",
-		Capabilities:  throne.Capabilities{Tun: &on, Headless: true},
+		Capabilities:  rebconnect.Capabilities{Tun: &on, Headless: true},
 		RestartNeeded: true,
 	}
 	if !reflect.DeepEqual(st, want) {
@@ -322,17 +322,17 @@ func TestAPIError(t *testing.T) {
 		return testserver.Error(409, "busy", "Another profile is starting...")
 	})
 	_, err := c.Connect(t.Context(), 12)
-	var apiErr *throne.APIError
+	var apiErr *rebconnect.APIError
 	if !errors.As(err, &apiErr) {
 		t.Fatalf("err = %v, want an *APIError", err)
 	}
-	if apiErr.Status != 409 || apiErr.Code != throne.CodeBusy || apiErr.Message != "Another profile is starting..." {
+	if apiErr.Status != 409 || apiErr.Code != rebconnect.CodeBusy || apiErr.Message != "Another profile is starting..." {
 		t.Fatalf("APIError = %+v", apiErr)
 	}
-	if code := throne.ErrorCode(fmt.Errorf("wrapped: %w", err)); code != throne.CodeBusy {
+	if code := rebconnect.ErrorCode(fmt.Errorf("wrapped: %w", err)); code != rebconnect.CodeBusy {
 		t.Fatalf("ErrorCode = %q", code)
 	}
-	if code := throne.ErrorCode(errors.New("other")); code != "" {
+	if code := rebconnect.ErrorCode(errors.New("other")); code != "" {
 		t.Fatalf("ErrorCode of another error = %q", code)
 	}
 }
@@ -345,7 +345,7 @@ func TestAccepted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("202: %v", err)
 	}
-	if st.State != throne.StateConnecting || st.LastProfileID != 12 || st.Profile != nil {
+	if st.State != rebconnect.StateConnecting || st.LastProfileID != 12 || st.Profile != nil {
 		t.Fatalf("Status = %+v", st)
 	}
 }
@@ -354,8 +354,8 @@ func TestRejected(t *testing.T) {
 	t.Run("wrong key", func(t *testing.T) {
 		rec := &recorder{answer: always(testserver.OK(json.RawMessage(statusJSON)))}
 		srv := testserver.Start(t, testserver.Config{Key: testKey, Handler: rec.handle})
-		_, err := throne.New(srv.Addr, mustKey(t, otherKey)).Status(t.Context())
-		if !errors.Is(err, throne.ErrRejected) {
+		_, err := rebconnect.New(srv.Addr, mustKey(t, otherKey)).Status(t.Context())
+		if !errors.Is(err, rebconnect.ErrRejected) {
 			t.Fatalf("err = %v, want ErrRejected", err)
 		}
 		if len(rec.requests()) != 0 {
@@ -364,7 +364,7 @@ func TestRejected(t *testing.T) {
 	})
 	t.Run("closed after the request", func(t *testing.T) {
 		c, _ := serve(t, func(context.Context, *testserver.Request) *testserver.Response { return nil })
-		if _, err := c.Status(t.Context()); !errors.Is(err, throne.ErrRejected) {
+		if _, err := c.Status(t.Context()); !errors.Is(err, rebconnect.ErrRejected) {
 			t.Fatalf("err = %v, want ErrRejected", err)
 		}
 	})
@@ -383,8 +383,8 @@ func TestRejected(t *testing.T) {
 				nc.Close()
 			}
 		}()
-		_, err = throne.New(ln.Addr().String(), mustKey(t, testKey)).Status(t.Context())
-		if !errors.Is(err, throne.ErrRejected) {
+		_, err = rebconnect.New(ln.Addr().String(), mustKey(t, testKey)).Status(t.Context())
+		if !errors.Is(err, rebconnect.ErrRejected) {
 			t.Fatalf("err = %v, want ErrRejected", err)
 		}
 	})
@@ -411,7 +411,7 @@ func TestBadResponseFrames(t *testing.T) {
 			if !errors.Is(err, tt.want) {
 				t.Fatalf("err = %v, want %v", err, tt.want)
 			}
-			if errors.Is(err, throne.ErrRejected) {
+			if errors.Is(err, rebconnect.ErrRejected) {
 				t.Fatal("a bad frame reads as a rejected key")
 			}
 			if d := time.Since(start); d > 5*time.Second {
@@ -427,8 +427,8 @@ func TestMalformedResponse(t *testing.T) {
 			return &testserver.Response{Plaintext: []byte(plaintext)}
 		})
 		_, err := c.Status(t.Context())
-		var apiErr *throne.APIError
-		if err == nil || errors.As(err, &apiErr) || errors.Is(err, throne.ErrRejected) {
+		var apiErr *rebconnect.APIError
+		if err == nil || errors.As(err, &apiErr) || errors.Is(err, rebconnect.ErrRejected) {
 			t.Errorf("response %q: err = %v", plaintext, err)
 		}
 	}
@@ -468,7 +468,7 @@ func TestSession(t *testing.T) {
 			t.Fatalf("exchange %d: %v", i+1, err)
 		}
 	}
-	if _, err := s.Profile(t.Context(), 99); throne.ErrorCode(err) != throne.CodeNotFound {
+	if _, err := s.Profile(t.Context(), 99); rebconnect.ErrorCode(err) != rebconnect.CodeNotFound {
 		t.Fatalf("err = %v, want not_found", err)
 	}
 	if _, err := s.Status(t.Context()); err != nil {
@@ -496,7 +496,7 @@ func TestSessionClosedByServer(t *testing.T) {
 			return testserver.OK(json.RawMessage(statusJSON))
 		},
 	})
-	s, err := throne.New(srv.Addr, mustKey(t, testKey)).Dial(t.Context())
+	s, err := rebconnect.New(srv.Addr, mustKey(t, testKey)).Dial(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -506,7 +506,7 @@ func TestSessionClosedByServer(t *testing.T) {
 	}
 	time.Sleep(time.Second)
 	_, err = s.Status(t.Context())
-	if err == nil || errors.Is(err, throne.ErrRejected) {
+	if err == nil || errors.Is(err, rebconnect.ErrRejected) {
 		t.Fatalf("after the server closed an answered connection: err = %v", err)
 	}
 	if _, err := s.Status(t.Context()); !errors.Is(err, net.ErrClosed) {
@@ -571,9 +571,9 @@ func TestDialError(t *testing.T) {
 	}
 	addr := ln.Addr().String()
 	ln.Close()
-	_, err = throne.New(addr, mustKey(t, testKey)).Status(t.Context())
+	_, err = rebconnect.New(addr, mustKey(t, testKey)).Status(t.Context())
 	var opErr *net.OpError
-	if !errors.As(err, &opErr) || opErr.Op != "dial" || errors.Is(err, throne.ErrRejected) {
+	if !errors.As(err, &opErr) || opErr.Op != "dial" || errors.Is(err, rebconnect.ErrRejected) {
 		t.Fatalf("err = %v, want a dial error", err)
 	}
 }
@@ -584,7 +584,7 @@ func TestWaitFields(t *testing.T) {
 	tests := []struct {
 		name    string
 		timeout time.Duration
-		opts    []throne.Option
+		opts    []rebconnect.Option
 		check   func(m map[string]any) bool
 	}{
 		{"no deadline", 0, nil, func(m map[string]any) bool {
@@ -598,7 +598,7 @@ func TestWaitFields(t *testing.T) {
 		}},
 		{"hour deadline", time.Hour, nil, func(m map[string]any) bool { return m["timeout"] == 300.0 }},
 		{"short deadline", time.Second, nil, func(m map[string]any) bool { return m["timeout"] == 1.0 }},
-		{"no wait", 20 * time.Second, []throne.Option{throne.NoWait()}, func(m map[string]any) bool {
+		{"no wait", 20 * time.Second, []rebconnect.Option{rebconnect.NoWait()}, func(m map[string]any) bool {
 			_, hasTimeout := m["timeout"]
 			return m["wait"] == false && !hasTimeout
 		}},
@@ -644,37 +644,37 @@ func TestRequests(t *testing.T) {
 			"GET", "/v1/status", nil, ""},
 		{"groups", func(ctx context.Context) error { _, err := c.Groups(ctx); return err },
 			"GET", "/v1/groups", nil, ""},
-		{"all profiles", func(ctx context.Context) error { _, err := c.Profiles(ctx, throne.Selection{}); return err },
+		{"all profiles", func(ctx context.Context) error { _, err := c.Profiles(ctx, rebconnect.Selection{}); return err },
 			"GET", "/v1/profiles", nil, ""},
 		{"profiles of group 0", func(ctx context.Context) error {
-			ps, err := c.Profiles(ctx, throne.SelectGroup(0, "DE|NL"))
+			ps, err := c.Profiles(ctx, rebconnect.SelectGroup(0, "DE|NL"))
 			if err == nil && (len(ps) != 1 || ps[0].Name != "zero") {
 				err = fmt.Errorf("profiles = %+v", ps)
 			}
 			return err
 		}, "GET", "/v1/profiles", map[string]string{"group": "0", "name": "DE|NL"}, ""},
-		{"profiles by id", func(ctx context.Context) error { _, err := c.Profiles(ctx, throne.SelectProfiles(0, 15)); return err },
+		{"profiles by id", func(ctx context.Context) error { _, err := c.Profiles(ctx, rebconnect.SelectProfiles(0, 15)); return err },
 			"GET", "/v1/profiles", map[string]string{"ids": "0,15"}, ""},
 		{"profile 0", func(ctx context.Context) error { _, err := c.Profile(ctx, 0); return err },
 			"GET", "/v1/profiles/0", nil, ""},
-		{"connect", func(ctx context.Context) error { _, err := c.Connect(ctx, 0, throne.Restart()); return err },
+		{"connect", func(ctx context.Context) error { _, err := c.Connect(ctx, 0, rebconnect.Restart()); return err },
 			"PUT", "/v1/connection", nil, `{"profile":0,"restart":true}`},
-		{"connect last", func(ctx context.Context) error { _, err := c.ConnectLast(ctx, throne.NoWait()); return err },
+		{"connect last", func(ctx context.Context) error { _, err := c.ConnectLast(ctx, rebconnect.NoWait()); return err },
 			"PUT", "/v1/connection", nil, `{"select":"last","wait":false}`},
 		{"connect lowest latency", func(ctx context.Context) error {
-			_, err := c.ConnectLowestLatency(ctx, throne.SelectGroup(0, "DE"), throne.MaxAge(0))
+			_, err := c.ConnectLowestLatency(ctx, rebconnect.SelectGroup(0, "DE"), rebconnect.MaxAge(0))
 			return err
 		}, "PUT", "/v1/connection", nil, `{"select":"lowest_latency","group":0,"name":"DE","max_age":0}`},
 		{"connect lowest latency in the shown group", func(ctx context.Context) error {
-			_, err := c.ConnectLowestLatency(ctx, throne.Selection{}, throne.MaxAge(90*time.Minute))
+			_, err := c.ConnectLowestLatency(ctx, rebconnect.Selection{}, rebconnect.MaxAge(90*time.Minute))
 			return err
 		}, "PUT", "/v1/connection", nil, `{"select":"lowest_latency","max_age":5400}`},
 		{"disconnect", func(ctx context.Context) error { _, err := c.Disconnect(ctx); return err },
 			"DELETE", "/v1/connection", nil, ""},
-		{"tun on", func(ctx context.Context) error { _, err := c.SetModes(ctx, throne.Modes{Tun: &on}); return err },
+		{"tun on", func(ctx context.Context) error { _, err := c.SetModes(ctx, rebconnect.Modes{Tun: &on}); return err },
 			"PUT", "/v1/modes", nil, `{"tun":true}`},
 		{"both modes", func(ctx context.Context) error {
-			_, err := c.SetModes(ctx, throne.Modes{Tun: &off, SystemProxy: &on})
+			_, err := c.SetModes(ctx, rebconnect.Modes{Tun: &off, SystemProxy: &on})
 			return err
 		}, "PUT", "/v1/modes", nil, `{"tun":false,"system_proxy":true}`},
 		{"routes", func(ctx context.Context) error { _, err := c.Routes(ctx); return err },
@@ -682,7 +682,7 @@ func TestRequests(t *testing.T) {
 		{"route 0", func(ctx context.Context) error { _, err := c.SetRoute(ctx, 0); return err },
 			"PUT", "/v1/routes/active", nil, `{"id":0}`},
 		{"start test", func(ctx context.Context) error {
-			_, err := c.StartTest(ctx, throne.TestSpeed, throne.SelectGroup(0, ""))
+			_, err := c.StartTest(ctx, rebconnect.TestSpeed, rebconnect.SelectGroup(0, ""))
 			return err
 		}, "POST", "/v1/tests", nil, `{"kind":"speed","group":0}`},
 		{"jobs", func(ctx context.Context) error { _, err := c.Jobs(ctx); return err },
@@ -692,7 +692,7 @@ func TestRequests(t *testing.T) {
 		{"cancel job", func(ctx context.Context) error { _, err := c.CancelJob(ctx, 7); return err },
 			"DELETE", "/v1/tests/7", nil, ""},
 		{"clear results", func(ctx context.Context) error {
-			n, err := c.ClearResults(ctx, throne.SelectProfiles(0, 3))
+			n, err := c.ClearResults(ctx, rebconnect.SelectProfiles(0, 3))
 			if err == nil && n != 2 {
 				err = fmt.Errorf("cleared %d, want 2", n)
 			}
@@ -701,7 +701,7 @@ func TestRequests(t *testing.T) {
 		{"live", func(ctx context.Context) error { _, err := c.LiveStats(ctx); return err },
 			"GET", "/v1/stats/live", nil, ""},
 		{"traffic", func(ctx context.Context) error {
-			_, err := c.Traffic(ctx, throne.TrafficQuery{By: throne.TrafficByApp, From: from, To: to})
+			_, err := c.Traffic(ctx, rebconnect.TrafficQuery{By: rebconnect.TrafficByApp, From: from, To: to})
 			return err
 		}, "GET", "/v1/stats/traffic", map[string]string{"by": "app", "from": "1759913600", "to": "1760000000"}, ""},
 		{"call", func(ctx context.Context) error {
@@ -726,10 +726,10 @@ func TestRequests(t *testing.T) {
 	}
 
 	n := len(rec.requests())
-	if ps, err := c.Profiles(t.Context(), throne.SelectProfiles()); err != nil || len(ps) != 0 {
+	if ps, err := c.Profiles(t.Context(), rebconnect.SelectProfiles()); err != nil || len(ps) != 0 {
 		t.Errorf("no IDs: %v, %v", ps, err)
 	}
-	if _, err := c.ConnectLowestLatency(t.Context(), throne.SelectProfiles(1)); err == nil {
+	if _, err := c.ConnectLowestLatency(t.Context(), rebconnect.SelectProfiles(1)); err == nil {
 		t.Error("ConnectLowestLatency accepted IDs")
 	}
 	for _, path := range []string{"v1/status", "/v1/profiles?group=1", ""} {
@@ -743,7 +743,7 @@ func TestRequests(t *testing.T) {
 }
 
 func TestRunTest(t *testing.T) {
-	defer throne.SetPollInterval(10 * time.Millisecond)()
+	defer rebconnect.SetPollInterval(10 * time.Millisecond)()
 	var mu sync.Mutex
 	polls := 0
 	rec := &recorder{answer: func(r *testserver.Request) *testserver.Response {
@@ -760,11 +760,11 @@ func TestRunTest(t *testing.T) {
 			"results": []map[string]any{{"id": 12, "latency_ms": 85}, {"id": 15, "latency_ms": -1}}})
 	}}
 	c, _ := serve(t, rec.handle)
-	job, err := c.RunTest(t.Context(), throne.TestLatency, throne.SelectProfiles(12, 15))
+	job, err := c.RunTest(t.Context(), rebconnect.TestLatency, rebconnect.SelectProfiles(12, 15))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if job.State != throne.JobDone || len(job.Results) != 2 || job.Results[1].LatencyMS != -1 {
+	if job.State != rebconnect.JobDone || len(job.Results) != 2 || job.Results[1].LatencyMS != -1 {
 		t.Fatalf("job = %+v", job)
 	}
 	reqs := rec.requests()
@@ -780,16 +780,16 @@ func TestRunTest(t *testing.T) {
 }
 
 func TestRunTestDeadline(t *testing.T) {
-	defer throne.SetPollInterval(10 * time.Millisecond)()
+	defer rebconnect.SetPollInterval(10 * time.Millisecond)()
 	rec := &recorder{answer: always(testserver.Accepted(map[string]any{"id": 9, "kind": "speed", "state": "running"}))}
 	c, _ := serve(t, rec.handle)
 	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
 	defer cancel()
-	job, err := c.RunTest(ctx, throne.TestSpeed, throne.SelectGroup(3, ""))
+	job, err := c.RunTest(ctx, rebconnect.TestSpeed, rebconnect.SelectGroup(3, ""))
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err = %v, want context.DeadlineExceeded", err)
 	}
-	if job == nil || job.ID != 9 || job.State != throne.JobRunning {
+	if job == nil || job.ID != 9 || job.State != rebconnect.JobRunning {
 		t.Fatalf("job = %+v, want the running job", job)
 	}
 	if m := rec.requests()[0].Fields(); m["timeout"] != 1.0 || m["wait"] != true {
@@ -845,8 +845,8 @@ func TestSend(t *testing.T) {
 	}
 
 	resp, err := c.Send(t.Context(), "GET", "/v1/missing", nil, nil)
-	var apiErr *throne.APIError
-	if resp != nil || !errors.As(err, &apiErr) || apiErr.Status != 404 || apiErr.Code != throne.CodeNotFound {
+	var apiErr *rebconnect.APIError
+	if resp != nil || !errors.As(err, &apiErr) || apiErr.Status != 404 || apiErr.Code != rebconnect.CodeNotFound {
 		t.Fatalf("404: %+v, %v", resp, err)
 	}
 	n := len(rec.requests())
@@ -865,25 +865,25 @@ func TestEvents(t *testing.T) {
 		`{"instance":"9f2c01d4a7be3355","cursor":57,"changes":["status","profiles"],"added_later":1}`)))}
 	c, _ := serve(t, rec.handle)
 	tests := []struct {
-		q     throne.EventsQuery
+		q     rebconnect.EventsQuery
 		query map[string]string
 		wait  time.Duration
 	}{
-		{throne.EventsQuery{}, nil, 0},
-		{throne.EventsQuery{Instance: "9f2c01d4a7be3355", After: 57},
+		{rebconnect.EventsQuery{}, nil, 0},
+		{rebconnect.EventsQuery{Instance: "9f2c01d4a7be3355", After: 57},
 			map[string]string{"instance": "9f2c01d4a7be3355", "after": "57"}, 0},
-		{throne.EventsQuery{Instance: "9f2c01d4a7be3355", Wait: 25 * time.Second},
+		{rebconnect.EventsQuery{Instance: "9f2c01d4a7be3355", Wait: 25 * time.Second},
 			map[string]string{"instance": "9f2c01d4a7be3355", "after": "0", "timeout": "25"}, 25 * time.Second},
-		{throne.EventsQuery{Instance: "a", After: 3, Wait: 1500 * time.Millisecond},
+		{rebconnect.EventsQuery{Instance: "a", After: 3, Wait: 1500 * time.Millisecond},
 			map[string]string{"instance": "a", "after": "3", "timeout": "1"}, time.Second},
-		{throne.EventsQuery{Instance: "a", After: 3, Wait: 999 * time.Millisecond},
+		{rebconnect.EventsQuery{Instance: "a", After: 3, Wait: 999 * time.Millisecond},
 			map[string]string{"instance": "a", "after": "3"}, 0},
-		{throne.EventsQuery{Instance: "a", After: 3, Wait: time.Hour},
+		{rebconnect.EventsQuery{Instance: "a", After: 3, Wait: time.Hour},
 			map[string]string{"instance": "a", "after": "3", "timeout": "300"}, 300 * time.Second},
-		{throne.EventsQuery{Wait: 25 * time.Second}, map[string]string{"timeout": "25"}, 25 * time.Second},
-		{throne.EventsQuery{After: 9}, nil, 0},
+		{rebconnect.EventsQuery{Wait: 25 * time.Second}, map[string]string{"timeout": "25"}, 25 * time.Second},
+		{rebconnect.EventsQuery{After: 9}, nil, 0},
 	}
-	want := &throne.Events{Instance: "9f2c01d4a7be3355", Cursor: 57, Changes: []string{throne.TopicStatus, throne.TopicProfiles}}
+	want := &rebconnect.Events{Instance: "9f2c01d4a7be3355", Cursor: 57, Changes: []string{rebconnect.TopicStatus, rebconnect.TopicProfiles}}
 	for _, tt := range tests {
 		ev, err := c.Events(t.Context(), tt.q)
 		if err != nil {
@@ -895,7 +895,7 @@ func TestEvents(t *testing.T) {
 		if r := rec.last(t); r.Method != "GET" || r.Path != "/v1/events" || !reflect.DeepEqual(r.Query, tt.query) || r.Body != nil {
 			t.Errorf("%+v: request %s %s %v %s, want the query %v", tt.q, r.Method, r.Path, r.Query, r.Body, tt.query)
 		}
-		if w := throne.EventsWait(tt.q); w != tt.wait {
+		if w := rebconnect.EventsWait(tt.q); w != tt.wait {
 			t.Errorf("%+v: the call allows a hold of %v, want %v", tt.q, w, tt.wait)
 		}
 	}
@@ -923,11 +923,11 @@ func TestHeldRequests(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	ev, err := s.Events(context.Background(), throne.EventsQuery{Instance: "a", After: 3, Wait: time.Second})
+	ev, err := s.Events(context.Background(), rebconnect.EventsQuery{Instance: "a", After: 3, Wait: time.Second})
 	if err != nil || ev.Cursor != 3 || ev.Changes == nil || len(ev.Changes) != 0 {
 		t.Fatalf("held Events: %+v, %v", ev, err)
 	}
-	logs, err := s.Logs(context.Background(), throne.LogQuery{Instance: "a", After: 2, Wait: time.Second})
+	logs, err := s.Logs(context.Background(), rebconnect.LogQuery{Instance: "a", After: 2, Wait: time.Second})
 	if err != nil || len(logs.Lines) != 1 || logs.Lines[0].Text != "x" {
 		t.Fatalf("held Logs: %+v, %v", logs, err)
 	}

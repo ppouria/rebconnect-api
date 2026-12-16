@@ -1,10 +1,10 @@
-// The settings Throne's API exposes (spec/api.md, "Settings"). restart: 'profile' applies when the running
+// The settings RebConnect's API exposes (spec/api.md, "Settings"). restart: 'profile' applies when the running
 // profile restarts, 'tun' the same while Tun is on; absent applies at once. zeroOff: 0 turns it off.
 export const SETTINGS_GROUPS = [
   {
     title: 'General',
     keys: [
-      { key: 'remember_enable', label: 'Remember the running profile', type: 'bool', help: 'Start it again when Throne starts. Headless Throne does that either way, unless it was started with --no-resume.' },
+      { key: 'remember_enable', label: 'Remember the running profile', type: 'bool', help: 'Start it again when RebConnect starts. Headless RebConnect does that either way, unless it was started with --no-resume.' },
       { key: 'log_level', label: 'Core log level', type: 'enum', options: ['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'panic'], restart: 'profile' },
       { key: 'xray_log_level', label: 'Xray log level', type: 'enum', options: ['debug', 'info', 'warning', 'error', 'none'], restart: 'profile' },
     ],
@@ -12,9 +12,9 @@ export const SETTINGS_GROUPS = [
   {
     title: 'Inbound',
     keys: [
-      { key: 'inbound_enabled', label: 'Mixed inbound', type: 'bool', help: "Throne's SOCKS and HTTP proxy. It cannot be turned off while the system proxy is on.", restart: 'profile' },
+      { key: 'inbound_enabled', label: 'Mixed inbound', type: 'bool', help: "RebConnect's SOCKS and HTTP proxy. It cannot be turned off while the system proxy is on.", restart: 'profile' },
       { key: 'inbound_address', label: 'Listen address', type: 'string', kind: 'ip', help: 'An IP address, such as 127.0.0.1 for this device only or 0.0.0.0 for every network.', restart: 'profile' },
-      { key: 'inbound_port', label: 'Port', type: 'number', min: 1, max: 65535, help: "1 to 65535, and none of Throne's other ports. Changing it turns off the random port.", restart: 'profile' },
+      { key: 'inbound_port', label: 'Port', type: 'number', min: 1, max: 65535, help: "1 to 65535, and none of RebConnect's other ports. Changing it turns off the random port.", restart: 'profile' },
     ],
   },
   {
@@ -49,7 +49,7 @@ export const SETTINGS_GROUPS = [
     keys: [
       { key: 'remote_dns', label: 'Remote DNS', type: 'string', help: 'DNS server for proxied traffic, such as https://8.8.8.8/dns-query.', restart: 'profile' },
       { key: 'direct_dns', label: 'Direct DNS', type: 'string', help: 'DNS server for direct traffic, such as localhost.', restart: 'profile' },
-      { key: 'dns_in_port', label: 'DNS server port', type: 'number', min: 1, max: 65535, help: "Port of the core's DNS server (TCP and UDP), and none of Throne's other ports.", restart: 'profile' },
+      { key: 'dns_in_port', label: 'DNS server port', type: 'number', min: 1, max: 65535, help: "Port of the core's DNS server (TCP and UDP), and none of RebConnect's other ports.", restart: 'profile' },
       { key: 'dns_in_lan', label: 'Allow other devices to use the DNS server', type: 'bool', help: 'Listen on every address instead of 127.0.0.1, for example for a router that sends its DNS through this computer. Anyone who reaches the port can resolve names through your DNS settings.', restart: 'profile' },
     ],
   },
@@ -57,7 +57,7 @@ export const SETTINGS_GROUPS = [
     title: 'Core APIs',
     keys: [
       { key: 'clash_api_port', label: 'Clash API port', type: 'number', min: 1, max: 65535, zeroOff: true, help: '0 turns the Clash API off.', restart: 'profile' },
-      { key: 'clash_listen_addr', label: 'Clash API listen address', type: 'string', help: 'An IP address or host name; empty for 127.0.0.1. An address other than loopback needs a secret, which is set only in Throne\'s settings window: anyone who reaches the Clash API controls the core.', restart: 'profile' },
+      { key: 'clash_listen_addr', label: 'Clash API listen address', type: 'string', help: 'An IP address or host name; empty for 127.0.0.1. An address other than loopback needs a secret, which is set only in RebConnect\'s settings window: anyone who reaches the Clash API controls the core.', restart: 'profile' },
       { key: 'singbox_api_port', label: 'sing-box API port', type: 'number', min: 1, max: 65535, zeroOff: true, help: 'On 127.0.0.1; 0 turns it off.', restart: 'profile' },
     ],
   },
@@ -89,7 +89,7 @@ function isIPv6(s) {
   return s.includes(':') && /^[0-9a-fA-F:.]+$/.test(s);
 }
 
-// Returns { value, error } for what the user entered. Throne checks again and has the last word.
+// Returns { value, error } for what the user entered. RebConnect checks again and has the last word.
 export function parseValue(def, raw) {
   if (def.type === 'bool') return { value: !!raw, error: '' };
   if (def.type === 'number') {

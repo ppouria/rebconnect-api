@@ -1,4 +1,4 @@
-package fakethrone
+package fakerebconnect
 
 import (
 	"bytes"
@@ -19,7 +19,7 @@ import (
 	"strings"
 	"time"
 
-	throne "github.com/throneproj/Throne-api"
+	rebconnect "github.com/ppouria/rebconnect-api"
 )
 
 type route struct {
@@ -277,19 +277,19 @@ func (s *Server) group(id int) *group {
 	return nil
 }
 
-func (s *Server) view(p *throne.Profile) throne.Profile {
+func (s *Server) view(p *rebconnect.Profile) rebconnect.Profile {
 	v := *p
 	v.Running = s.state == "running" && s.running == p.ID
 	return v
 }
 
-func (s *Server) groupView(g *group) throne.Group {
-	return throne.Group{ID: g.id, Name: g.name, Subscription: g.url != "", Archived: g.archived,
+func (s *Server) groupView(g *group) rebconnect.Group {
+	return rebconnect.Group{ID: g.id, Name: g.name, Subscription: g.url != "", Archived: g.archived,
 		ProfileCount: len(g.profiles), UpdatedAt: g.updatedAt, RouteID: g.routeID, ImportRoute: g.url != "" && g.importRoute}
 }
 
 func (s *Server) hasRoute(id int) bool {
-	return slices.ContainsFunc(s.routes, func(rt throne.Route) bool { return rt.ID == id })
+	return slices.ContainsFunc(s.routes, func(rt rebconnect.Route) bool { return rt.ID == id })
 }
 
 // routeInUse is the routing profile the running profile's group chose, else the active one;
@@ -303,7 +303,7 @@ func (s *Server) routeInUse() int {
 	return s.activeRoute
 }
 
-func (s *Server) routeView(rt throne.Route) throne.Route {
+func (s *Server) routeView(rt rebconnect.Route) rebconnect.Route {
 	rt.Active = rt.ID == s.activeRoute
 	rt.InUse = rt.ID == s.routeInUse()
 	if d := s.routeData[rt.ID]; d != nil {
@@ -343,7 +343,7 @@ func (s *Server) getStatus(_ context.Context, _ *request) *response {
 func (s *Server) getGroups(_ context.Context, _ *request) *response {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	groups := []throne.Group{}
+	groups := []rebconnect.Group{}
 	for _, g := range s.groups {
 		groups = append(groups, s.groupView(g))
 	}
@@ -378,7 +378,7 @@ func (s *Server) getProfiles(_ context.Context, r *request) *response {
 			only = append(only, id)
 		}
 	}
-	profiles := []throne.Profile{}
+	profiles := []rebconnect.Profile{}
 	for _, g := range s.groups {
 		for _, id := range g.profiles {
 			p := s.profiles[id]
@@ -404,23 +404,23 @@ func (s *Server) getProfile(_ context.Context, r *request) *response {
 func (s *Server) startProfile(id int, d time.Duration) *op {
 	o := newOp()
 	s.state, s.running, s.change, s.last = "connecting", -1, o, id
-	s.live = throne.LiveStats{}
-	s.logf("[Throne] Starting %s", s.profiles[id].Name)
-	s.bump(throne.TopicStatus, throne.TopicProfiles)
+	s.live = rebconnect.LiveStats{}
+	s.logf("[RebConnect] Starting %s", s.profiles[id].Name)
+	s.bump(rebconnect.TopicStatus, rebconnect.TopicProfiles)
 	s.after(d, func() {
 		s.change = nil
 		p := s.profiles[id]
 		if p == nil || strings.Contains(strings.ToLower(p.Name), "broken") {
 			s.state = "idle"
-			s.logf("%s [Throne] The core rejected the configuration: outbound/vless[proxy]: missing uuid", level("ERROR"))
-			s.bump(throne.TopicStatus)
+			s.logf("%s [RebConnect] The core rejected the configuration: outbound/vless[proxy]: missing uuid", level("ERROR"))
+			s.bump(rebconnect.TopicStatus)
 			o.end(fail(422, "start_failed", "The core rejected the configuration: outbound/vless[proxy]: missing uuid"))
 			return
 		}
 		s.state, s.running, s.restartNeeded = "running", id, false
 		s.logf("%s sing-box started (%.2fs)", level("INFO"), d.Seconds())
-		s.logf("[Throne] Running %s (%s, %s)", p.Name, p.Type, p.Address)
-		s.bump(throne.TopicStatus, throne.TopicProfiles)
+		s.logf("[RebConnect] Running %s (%s, %s)", p.Name, p.Type, p.Address)
+		s.bump(rebconnect.TopicStatus, rebconnect.TopicProfiles)
 		o.end(ok(s.status()))
 	})
 	return o
@@ -434,12 +434,12 @@ func (s *Server) stopProfile() *op {
 		name = p.Name
 	}
 	s.state, s.change = "stopping", o
-	s.bump(throne.TopicStatus)
+	s.bump(rebconnect.TopicStatus)
 	s.after(600*time.Millisecond, func() {
 		s.state, s.running, s.change = "idle", -1, nil
-		s.live = throne.LiveStats{}
-		s.logf("[Throne] Stopped %s", name)
-		s.bump(throne.TopicStatus, throne.TopicProfiles)
+		s.live = rebconnect.LiveStats{}
+		s.logf("[RebConnect] Stopped %s", name)
+		s.bump(rebconnect.TopicStatus, rebconnect.TopicProfiles)
 		o.end(ok(s.status()))
 	})
 	return o
@@ -546,7 +546,7 @@ func (s *Server) lowestLatency(f map[string]any) (int, time.Duration, *response)
 		}
 		candidates++
 		if p.LatencyAt == 0 || now-p.LatencyAt >= int64(maxAge) {
-			s.measure(throne.TestLatency, p)
+			s.measure(rebconnect.TestLatency, p)
 			tested++
 		}
 		if p.LatencyMS > 0 && (best < 0 || p.LatencyMS < s.profiles[best].LatencyMS) {
@@ -555,7 +555,7 @@ func (s *Server) lowestLatency(f map[string]any) (int, time.Duration, *response)
 	}
 	if tested > 0 {
 		s.logf("[Test] Tested the latency of %d profiles of %s", tested, g.name)
-		s.bump(throne.TopicProfiles)
+		s.bump(rebconnect.TopicProfiles)
 	}
 	switch {
 	case best >= 0:
@@ -599,7 +599,7 @@ func (s *Server) setModes(ctx context.Context, r *request) *response {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if proxy {
-		return fail(409, "system_proxy_unsupported", "Headless Throne never sets the system proxy")
+		return fail(409, "system_proxy_unsupported", "Headless RebConnect never sets the system proxy")
 	}
 	if !hasTun || tun == s.tun {
 		return ok(s.status())
@@ -608,8 +608,8 @@ func (s *Server) setModes(ctx context.Context, r *request) *response {
 		return busy("A profile is starting or stopping")
 	}
 	s.tun = tun
-	s.logf("[Throne] Tun mode %s", map[bool]string{true: "on", false: "off"}[tun])
-	s.bump(throne.TopicStatus)
+	s.logf("[RebConnect] Tun mode %s", map[bool]string{true: "on", false: "off"}[tun])
+	s.bump(rebconnect.TopicStatus)
 	if o := s.restartRunning(); o != nil {
 		return s.waited(ctx, o, wait, func() any { return s.status() })
 	}
@@ -619,7 +619,7 @@ func (s *Server) setModes(ctx context.Context, r *request) *response {
 func (s *Server) getRoutes(_ context.Context, _ *request) *response {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	routes := []throne.Route{}
+	routes := []rebconnect.Route{}
 	for _, rt := range s.routes {
 		routes = append(routes, s.routeView(rt))
 	}
@@ -640,7 +640,7 @@ func (s *Server) setRoute(ctx context.Context, r *request) *response {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	i := slices.IndexFunc(s.routes, func(rt throne.Route) bool { return rt.ID == id })
+	i := slices.IndexFunc(s.routes, func(rt rebconnect.Route) bool { return rt.ID == id })
 	switch {
 	case i < 0:
 		return notFound("No routing profile %d", id)
@@ -651,8 +651,8 @@ func (s *Server) setRoute(ctx context.Context, r *request) *response {
 	}
 	before := s.routeInUse()
 	s.activeRoute = id
-	s.logf("[Throne] Routing profile %s is active", s.routes[i].Name)
-	s.bump(throne.TopicStatus)
+	s.logf("[RebConnect] Routing profile %s is active", s.routes[i].Name)
+	s.bump(rebconnect.TopicStatus)
 	if s.routeInUse() == before {
 		return ok(s.status())
 	}
@@ -664,7 +664,7 @@ func (s *Server) setRoute(ctx context.Context, r *request) *response {
 
 // testRunning says whether a test runs; s.mu is held.
 func (s *Server) testRunning() bool {
-	return len(s.jobs) > 0 && s.jobs[0].State == throne.JobRunning
+	return len(s.jobs) > 0 && s.jobs[0].State == rebconnect.JobRunning
 }
 
 func (s *Server) startTest(ctx context.Context, r *request) *response {
@@ -701,12 +701,12 @@ func (s *Server) startTest(ctx context.Context, r *request) *response {
 	case s.testRunning():
 		return busy("A test is already running")
 	}
-	j := &job{Job: throne.Job{ID: s.nextJob, Kind: throne.TestKind(kind), State: throne.JobRunning, ProfileIDs: ids,
+	j := &job{Job: rebconnect.Job{ID: s.nextJob, Kind: rebconnect.TestKind(kind), State: rebconnect.JobRunning, ProfileIDs: ids,
 		StartedAt: time.Now().Unix()}, ended: newOp()}
 	s.nextJob++
 	s.jobs = append([]*job{j}, s.jobs...)[:min(len(s.jobs)+1, 32)]
 	s.logf("[Test] Started a %s test of %d profiles", kind, len(ids))
-	s.bump(throne.TopicTests)
+	s.bump(rebconnect.TopicTests)
 	s.testNext(j, 0)
 	if !wait {
 		return accepted(j.Job)
@@ -723,13 +723,13 @@ func (s *Server) startTest(ctx context.Context, r *request) *response {
 // testNext tests the profile at i of j, and so on to the end. s.mu is held.
 func (s *Server) testNext(j *job, i int) {
 	if i == len(j.ProfileIDs) {
-		s.endJob(j, throne.JobDone)
+		s.endJob(j, rebconnect.JobDone)
 		return
 	}
-	step := map[throne.TestKind]time.Duration{throne.TestLatency: 80, throne.TestIP: 150, throne.TestSpeed: 700}[j.Kind]
+	step := map[rebconnect.TestKind]time.Duration{rebconnect.TestLatency: 80, rebconnect.TestIP: 150, rebconnect.TestSpeed: 700}[j.Kind]
 	d := min(step*time.Millisecond, 8*time.Second/time.Duration(len(j.ProfileIDs)))
 	s.after(d, func() {
-		if j.State != throne.JobRunning {
+		if j.State != rebconnect.JobRunning {
 			return
 		}
 		if p := s.profiles[j.ProfileIDs[i]]; p != nil {
@@ -742,23 +742,23 @@ func (s *Server) testNext(j *job, i int) {
 // endJob ends a test; s.mu is held.
 func (s *Server) endJob(j *job, state string) {
 	j.State, j.FinishedAt = state, time.Now().Unix()
-	j.Results = []throne.Profile{}
+	j.Results = []rebconnect.Profile{}
 	for _, id := range j.ProfileIDs {
 		if p := s.profiles[id]; p != nil {
 			j.Results = append(j.Results, s.view(p))
 		}
 	}
 	s.logf("[Test] The %s test of %d profiles is %s", j.Kind, len(j.ProfileIDs), state)
-	s.bump(throne.TopicTests, throne.TopicProfiles)
+	s.bump(rebconnect.TopicTests, rebconnect.TopicProfiles)
 	j.ended.end(nil)
 }
 
 // measure makes up the result of a test of p; s.mu is held.
-func (s *Server) measure(kind throne.TestKind, p *throne.Profile) {
+func (s *Server) measure(kind rebconnect.TestKind, p *rebconnect.Profile) {
 	broken := strings.Contains(strings.ToLower(p.Name), "broken")
 	x := s.rnd.Float64()
 	switch kind {
-	case throne.TestLatency:
+	case rebconnect.TestLatency:
 		p.LatencyAt = time.Now().Unix()
 		switch {
 		case broken || x < 0.08:
@@ -768,13 +768,13 @@ func (s *Server) measure(kind throne.TestKind, p *throne.Profile) {
 		default:
 			p.LatencyMS = 20 + s.rnd.IntN(380)
 		}
-	case throne.TestIP:
+	case rebconnect.TestIP:
 		if broken || x < 0.08 {
 			return
 		}
 		p.Country = s.homes[p.ID]
 		p.IPOut = fmt.Sprintf("%s.%d", []string{"203.0.113", "198.51.100", "192.0.2"}[s.rnd.IntN(3)], 1+s.rnd.IntN(254))
-	case throne.TestSpeed:
+	case rebconnect.TestSpeed:
 		if broken || x < 0.1 {
 			p.DownloadBPS, p.UploadBPS = -1, -1
 			return
@@ -797,7 +797,7 @@ func (s *Server) findJob(id int) *job {
 func (s *Server) getJobs(_ context.Context, _ *request) *response {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	jobs := []throne.Job{}
+	jobs := []rebconnect.Job{}
 	for _, j := range s.jobs {
 		v := j.Job
 		v.Results = nil
@@ -823,8 +823,8 @@ func (s *Server) cancelJob(_ context.Context, r *request) *response {
 	if j == nil {
 		return notFound("No test %d", r.ids[0])
 	}
-	if j.State == throne.JobRunning {
-		s.endJob(j, throne.JobCancelled)
+	if j.State == rebconnect.JobRunning {
+		s.endJob(j, rebconnect.JobCancelled)
 	}
 	return ok(j.Job)
 }
@@ -840,7 +840,7 @@ func (s *Server) clearResults(_ context.Context, r *request) *response {
 		p := s.profiles[id]
 		p.LatencyMS, p.LatencyAt, p.DownloadBPS, p.UploadBPS, p.Country, p.IPOut = 0, 0, 0, 0, "", ""
 	}
-	s.bump(throne.TopicProfiles)
+	s.bump(rebconnect.TopicProfiles)
 	return ok(map[string]any{"cleared": len(ids)})
 }
 
@@ -854,8 +854,8 @@ func (s *Server) getTraffic(_ context.Context, r *request) *response {
 	by := r.Query["by"]
 	switch by {
 	case "":
-		by = throne.TrafficByProfile
-	case throne.TrafficByProfile, throne.TrafficByApp:
+		by = rebconnect.TrafficByProfile
+	case rebconnect.TrafficByProfile, rebconnect.TrafficByApp:
 	default:
 		return badRequest("by must be profile or app")
 	}
@@ -873,12 +873,12 @@ func (s *Server) getTraffic(_ context.Context, r *request) *response {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	items := []throne.TrafficItem{}
+	items := []rebconnect.TrafficItem{}
 	for _, sr := range s.traffic {
-		if (sr.id == nil) != (by == throne.TrafficByApp) {
+		if (sr.id == nil) != (by == rebconnect.TrafficByApp) {
 			continue
 		}
-		item := throne.TrafficItem{ID: sr.id, Name: sr.name}
+		item := rebconnect.TrafficItem{ID: sr.id, Name: sr.name}
 		if sr.id != nil {
 			if p := s.profiles[*sr.id]; p != nil {
 				item.Name = p.Name
@@ -986,7 +986,7 @@ func clashListen(v string) string {
 	case "", "127.0.0.1", "localhost", "::1":
 		return ""
 	}
-	return "the Clash API has no secret, so it listens on loopback only; set a secret in Throne's settings window"
+	return "the Clash API has no secret, so it listens on loopback only; set a secret in RebConnect's settings window"
 }
 
 func notEmpty(v string) string {
@@ -1089,7 +1089,7 @@ func (s *Server) putSettings(_ context.Context, r *request) *response {
 	}
 	if len(changed) > 0 {
 		s.logf("[Settings] Changed %s", strings.Join(changed, ", "))
-		s.bump(throne.TopicSettings, throne.TopicStatus)
+		s.bump(rebconnect.TopicSettings, rebconnect.TopicStatus)
 	}
 	if changed == nil {
 		changed = []string{}
@@ -1114,9 +1114,9 @@ func (s *Server) updateRuleSets(ctx context.Context, r *request) *response {
 	s.ruleSetUpdate = o
 	s.after(1500*time.Millisecond, func() {
 		s.ruleSetUpdate = nil
-		failures := []throne.RuleSetFailure{}
+		failures := []rebconnect.RuleSetFailure{}
 		if s.rnd.IntN(3) == 0 {
-			failures = append(failures, throne.RuleSetFailure{Tag: "geosite-category-ads-all", Error: "HTTP 404 Not Found"})
+			failures = append(failures, rebconnect.RuleSetFailure{Tag: "geosite-category-ads-all", Error: "HTTP 404 Not Found"})
 			s.logf("%s [Rule-sets] geosite-category-ads-all: HTTP 404 Not Found", level("WARN"))
 		}
 		s.logf("[Rule-sets] Updated %d rule-sets", 4-len(failures))
@@ -1128,9 +1128,9 @@ func (s *Server) updateRuleSets(ctx context.Context, r *request) *response {
 func (s *Server) getGeo(_ context.Context, _ *request) *response {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	files := []throne.GeoAsset{}
+	files := []rebconnect.GeoAsset{}
 	for _, f := range s.geo {
-		files = append(files, throne.GeoAsset{Name: f.name, URL: f.url, Present: f.present, Size: f.size, UpdatedAt: f.updatedAt})
+		files = append(files, rebconnect.GeoAsset{Name: f.name, URL: f.url, Present: f.present, Size: f.size, UpdatedAt: f.updatedAt})
 	}
 	return ok(map[string]any{"files": files})
 }
@@ -1167,7 +1167,7 @@ func (s *Server) updateGeo(ctx context.Context, r *request) *response {
 	}
 	o := newOp()
 	s.geoUpdate = o
-	results := []throne.GeoFileResult{}
+	results := []rebconnect.GeoFileResult{}
 	var next func(i int)
 	next = func(i int) {
 		if i == len(names) {
@@ -1177,7 +1177,7 @@ func (s *Server) updateGeo(ctx context.Context, r *request) *response {
 		}
 		f := s.geo[slices.IndexFunc(s.geo, func(f *geoFile) bool { return strings.HasPrefix(f.name, names[i]+".") })]
 		if onlyMissing && f.present {
-			results = append(results, throne.GeoFileResult{Name: f.name, OK: true, Skipped: true})
+			results = append(results, rebconnect.GeoFileResult{Name: f.name, OK: true, Skipped: true})
 			next(i + 1)
 			return
 		}
@@ -1185,7 +1185,7 @@ func (s *Server) updateGeo(ctx context.Context, r *request) *response {
 		s.after(1200*time.Millisecond, func() {
 			f.present, f.size, f.updatedAt = true, 4_000_000+s.rnd.Int64N(6_000_000), time.Now().Unix()
 			s.logf("[Geo] Updated %s, %d bytes", f.name, f.size)
-			results = append(results, throne.GeoFileResult{Name: f.name, OK: true})
+			results = append(results, rebconnect.GeoFileResult{Name: f.name, OK: true})
 			next(i + 1)
 		})
 	}
@@ -1241,8 +1241,8 @@ func (s *Server) addGroupRequest(ctx context.Context, r *request) *response {
 	g := s.addGroup(name, link)
 	g.autoUpdate = autoUpdate
 	g.routeID, g.importRoute = routeID, importRoute
-	s.logf("[Throne] Added the group %s", name)
-	s.bump(throne.TopicGroups)
+	s.logf("[RebConnect] Added the group %s", name)
+	s.bump(rebconnect.TopicGroups)
 	if link == "" || !update {
 		return ok(map[string]any{"group": s.groupView(g), "update": nil})
 	}
@@ -1265,15 +1265,15 @@ func (s *Server) startUpdate(g *group) *op {
 		g.update = nil
 		switch {
 		case s.group(g.id) == nil:
-			o.result = throne.UpdateResult{Error: "The group was deleted"}
+			o.result = rebconnect.UpdateResult{Error: "The group was deleted"}
 		case strings.Contains(g.url, "fail"):
-			o.result = throne.UpdateResult{Error: "HTTP 403 Forbidden"}
+			o.result = rebconnect.UpdateResult{Error: "HTTP 403 Forbidden"}
 			s.logf("%s [Subscription] %s: HTTP 403 Forbidden", level("WARN"), g.name)
 		default:
 			o.result = s.refresh(g)
 			g.updatedAt = time.Now().Unix()
 			s.logf("[Subscription] %s: %d added, %d updated, %d removed", g.name, o.result.Added, o.result.Updated, o.result.Removed)
-			s.bump(throne.TopicGroups, throne.TopicProfiles)
+			s.bump(rebconnect.TopicGroups, rebconnect.TopicProfiles)
 		}
 		o.end(ok(nil))
 	})
@@ -1281,8 +1281,8 @@ func (s *Server) startUpdate(g *group) *op {
 }
 
 // refresh makes up what a subscription update changes. s.mu is held.
-func (s *Server) refresh(g *group) throne.UpdateResult {
-	res := throne.UpdateResult{OK: true}
+func (s *Server) refresh(g *group) rebconnect.UpdateResult {
+	res := rebconnect.UpdateResult{OK: true}
 	if len(g.profiles) == 0 {
 		for range 8 + s.rnd.IntN(7) {
 			s.addProfile(g, s.madeUp())
@@ -1348,7 +1348,7 @@ func (s *Server) updateGroups(ctx context.Context, r *request) *response {
 		}
 	}
 	o := newOp()
-	results := []throne.GroupUpdate{}
+	results := []rebconnect.GroupUpdate{}
 	var next func(i int)
 	next = func(i int) {
 		if i == len(subs) {
@@ -1357,7 +1357,7 @@ func (s *Server) updateGroups(ctx context.Context, r *request) *response {
 		}
 		u := s.startUpdate(subs[i])
 		u.then(func() {
-			results = append(results, throne.GroupUpdate{ID: subs[i].id, UpdateResult: u.result})
+			results = append(results, rebconnect.GroupUpdate{ID: subs[i].id, UpdateResult: u.result})
 			next(i + 1)
 		})
 	}
@@ -1412,7 +1412,7 @@ func (s *Server) deleteGroup(ctx context.Context, r *request) *response {
 	case g == nil:
 		return notFound("No group %d", id)
 	case len(s.groups) == 1:
-		return fail(409, "last_group", "Throne keeps at least one group")
+		return fail(409, "last_group", "RebConnect keeps at least one group")
 	case g.update != nil:
 		return busy("The subscription of %s is updating", g.name)
 	case s.change != nil:
@@ -1426,8 +1426,8 @@ func (s *Server) deleteGroup(ctx context.Context, r *request) *response {
 		if s.shown == id {
 			s.shown = s.groups[max(at-1, 0)].id
 		}
-		s.logf("[Throne] Deleted the group %s", g.name)
-		s.bump(throne.TopicGroups, throne.TopicProfiles)
+		s.logf("[RebConnect] Deleted the group %s", g.name)
+		s.bump(rebconnect.TopicGroups, rebconnect.TopicProfiles)
 	}, map[string]any{"deleted": id})
 }
 
@@ -1448,14 +1448,14 @@ func (s *Server) deleteProfiles(ctx context.Context, r *request) *response {
 	stop := s.state == "running" && slices.Contains(ids, s.running)
 	return s.deleteWhenStopped(ctx, wait, stop, func() {
 		s.removeProfiles(ids)
-		s.logf("[Throne] Deleted %d profiles", len(ids))
-		s.bump(throne.TopicGroups, throne.TopicProfiles)
+		s.logf("[RebConnect] Deleted %d profiles", len(ids))
+		s.bump(rebconnect.TopicGroups, rebconnect.TopicProfiles)
 	}, map[string]any{"deleted": len(ids)})
 }
 
 // entry is a profile that an import found, or a problem with one.
 type entry struct {
-	profile  throne.Profile
+	profile  rebconnect.Profile
 	home     string
 	severity string // "", or the severity of the problem
 	field    string
@@ -1506,13 +1506,13 @@ func parseLink(line string) entry {
 		}
 		b, err := base64.StdEncoding.DecodeString(payload)
 		if err != nil || json.Unmarshal(b, &v) != nil {
-			return entry{severity: throne.SeverityError, field: "link", message: "The vmess link does not decode", example: "vmess://..."}
+			return entry{severity: rebconnect.SeverityError, field: "link", message: "The vmess link does not decode", example: "vmess://..."}
 		}
 		scheme, typ, host, port, name = "vmess", "vmess", v.Add, fmt.Sprint(v.Port), v.PS
 	} else {
 		u, err := url.Parse(line)
 		if err != nil || linkTypes[strings.ToLower(u.Scheme)] == "" {
-			return entry{severity: throne.SeverityError, field: "link", message: "Not a share link that Throne knows", example: example}
+			return entry{severity: rebconnect.SeverityError, field: "link", message: "Not a share link that RebConnect knows", example: example}
 		}
 		scheme, typ, host, port, name = u.Scheme, linkTypes[strings.ToLower(u.Scheme)], u.Hostname(), u.Port(), u.Fragment
 	}
@@ -1526,14 +1526,14 @@ func parseLink(line string) entry {
 	n, err := strconv.Atoi(port)
 	switch {
 	case host == "":
-		return entry{severity: throne.SeverityError, field: "address", message: "The link has no server address", example: example}
+		return entry{severity: rebconnect.SeverityError, field: "address", message: "The link has no server address", example: example}
 	case err != nil || n < 1 || n > 65535:
-		return entry{severity: throne.SeverityError, field: "port", message: "Port out of range", example: example}
+		return entry{severity: rebconnect.SeverityError, field: "port", message: "Port out of range", example: example}
 	}
-	e := entry{profile: throne.Profile{Name: name, Type: typ, Address: net.JoinHostPort(host, port)}}
+	e := entry{profile: rebconnect.Profile{Name: name, Type: typ, Address: net.JoinHostPort(host, port)}}
 	if name == "" {
 		e.profile.Name = host
-		e.severity, e.field, e.message, e.example = throne.SeverityWarning, "name", "The link has no name; the profile is named after its server", example
+		e.severity, e.field, e.message, e.example = rebconnect.SeverityWarning, "name", "The link has no name; the profile is named after its server", example
 	}
 	return e
 }
@@ -1607,25 +1607,25 @@ func (s *Server) importProfiles(ctx context.Context, r *request) *response {
 // importEntries adds what an import found to g and answers the import. s.mu is held.
 func (s *Server) importEntries(g *group, entries []entry) *response {
 	res := map[string]any{"group": g.id}
-	ids, issues := []int{}, []throne.ImportIssue{}
+	ids, issues := []int{}, []rebconnect.ImportIssue{}
 	failed, warned := 0, 0
 	for _, e := range entries {
-		if e.severity != throne.SeverityError {
+		if e.severity != rebconnect.SeverityError {
 			ids = append(ids, s.addProfile(g, e).ID)
 		}
 		if e.severity == "" {
 			continue
 		}
-		if e.severity == throne.SeverityError {
+		if e.severity == rebconnect.SeverityError {
 			failed++
 		} else {
 			warned++
 		}
-		i := slices.IndexFunc(issues, func(x throne.ImportIssue) bool {
+		i := slices.IndexFunc(issues, func(x rebconnect.ImportIssue) bool {
 			return x.Severity == e.severity && x.Field == e.field && x.Message == e.message
 		})
 		if i < 0 {
-			issues = append(issues, throne.ImportIssue{Severity: e.severity, Field: e.field, Message: e.message, Examples: []string{}})
+			issues = append(issues, rebconnect.ImportIssue{Severity: e.severity, Field: e.field, Message: e.message, Examples: []string{}})
 			i = len(issues) - 1
 		}
 		issues[i].Count++
@@ -1642,7 +1642,7 @@ func (s *Server) importEntries(g *group, entries []entry) *response {
 		return fail(422, "nothing_imported", "%s", msg)
 	}
 	s.logf("[Import] Imported %d profiles into %s, %d failed", len(ids), g.name, failed)
-	s.bump(throne.TopicGroups, throne.TopicProfiles)
+	s.bump(rebconnect.TopicGroups, rebconnect.TopicProfiles)
 	res["imported"], res["profile_ids"], res["failed"], res["warned"] = len(ids), ids, failed, warned
 	res["issues"], res["errors"] = issues, []string{}
 	return ok(res)
@@ -1662,7 +1662,7 @@ func (s *Server) expire() {
 	}
 }
 
-var allParts = []string{throne.PartProfiles, throne.PartRoutes, throne.PartSettings, throne.PartOTP, throne.PartIPLists, throne.PartIcons}
+var allParts = []string{rebconnect.PartProfiles, rebconnect.PartRoutes, rebconnect.PartSettings, rebconnect.PartOTP, rebconnect.PartIPLists, rebconnect.PartIcons}
 
 // partList reads a list of part names.
 func partList(f map[string]any) ([]string, *response) {
@@ -1703,10 +1703,10 @@ func (s *Server) createBackup(ctx context.Context, r *request) *response {
 	defer s.mu.Unlock()
 	s.expire()
 	if len(s.backups) >= 2 {
-		return busy("Throne keeps at most 2 backups")
+		return busy("RebConnect keeps at most 2 backups")
 	}
 	// The fake has no icon files.
-	parts = slices.DeleteFunc(slices.Clone(parts), func(p string) bool { return p == throne.PartIcons })
+	parts = slices.DeleteFunc(slices.Clone(parts), func(p string) bool { return p == rebconnect.PartIcons })
 	if len(parts) == 0 {
 		return fail(500, "internal", "There is nothing to back up")
 	}
@@ -1726,9 +1726,9 @@ func (s *Server) createBackup(ctx context.Context, r *request) *response {
 // archive makes a small archive in the fake's own format: "THRN", a version byte and JSON.
 func (s *Server) archive(parts []string) []byte {
 	doc := map[string]any{"created_at": time.Now().Format("Mon Jan 2 15:04:05 2006"), "platform": "linux",
-		"parts": parts, "made_by": "fakethrone " + Version}
-	if slices.Contains(parts, throne.PartProfiles) {
-		var profiles []throne.Profile
+		"parts": parts, "made_by": "fakerebconnect " + Version}
+	if slices.Contains(parts, rebconnect.PartProfiles) {
+		var profiles []rebconnect.Profile
 		for _, g := range s.groups {
 			for _, id := range g.profiles {
 				profiles = append(profiles, *s.profiles[id])
@@ -1736,10 +1736,10 @@ func (s *Server) archive(parts []string) []byte {
 		}
 		doc["profiles"] = profiles
 	}
-	if slices.Contains(parts, throne.PartRoutes) {
+	if slices.Contains(parts, rebconnect.PartRoutes) {
 		doc["routes"] = s.routes
 	}
-	if slices.Contains(parts, throne.PartSettings) {
+	if slices.Contains(parts, rebconnect.PartSettings) {
 		doc["settings"] = s.settings
 	}
 	b, _ := json.Marshal(doc)
@@ -1804,9 +1804,9 @@ func (s *Server) openUpload(_ context.Context, r *request) *response {
 	defer s.mu.Unlock()
 	s.expire()
 	if len(s.uploads) >= 2 {
-		return busy("Throne keeps at most 2 uploads")
+		return busy("RebConnect keeps at most 2 uploads")
 	}
-	u := &upload{id: s.nextUpload, size: int64(size), sha: strings.ToLower(sha), state: throne.UploadUploading, seen: time.Now()}
+	u := &upload{id: s.nextUpload, size: int64(size), sha: strings.ToLower(sha), state: rebconnect.UploadUploading, seen: time.Now()}
 	s.nextUpload++
 	s.uploads[u.id] = u
 	return ok(map[string]any{"id": u.id, "chunk_limit": chunkLimit})
@@ -1834,9 +1834,9 @@ func (s *Server) putChunk(ctx context.Context, r *request) *response {
 	switch {
 	case u == nil:
 		return notFound("No upload %d", r.ids[0])
-	case u.state == throne.UploadInspecting:
+	case u.state == rebconnect.UploadInspecting:
 		return busy("The archive is being checked")
-	case u.state != throne.UploadUploading:
+	case u.state != rebconnect.UploadUploading:
 		return badRequest("The upload is complete")
 	case int64(offset) != int64(len(u.data)):
 		return fail(409, "bad_offset", "The upload stands at offset %d", len(u.data))
@@ -1854,29 +1854,29 @@ func (s *Server) putChunk(ctx context.Context, r *request) *response {
 		delete(s.uploads, u.id)
 		return fail(422, "checksum_mismatch", "The archive does not match its SHA-256")
 	}
-	u.state, u.checked = throne.UploadInspecting, newOp()
+	u.state, u.checked = rebconnect.UploadInspecting, newOp()
 	s.after(600*time.Millisecond, func() {
 		if !bytes.HasPrefix(u.data, []byte("THRN")) {
-			u.state, u.err = throne.UploadFailed, "The file is not a Throne backup archive"
+			u.state, u.err = rebconnect.UploadFailed, "The file is not a RebConnect backup archive"
 			u.checked.end(fail(422, "invalid_archive", "%s", u.err))
 			return
 		}
-		u.state, u.archive = throne.UploadComplete, readArchive(u.data)
+		u.state, u.archive = rebconnect.UploadComplete, readArchive(u.data)
 		u.checked.end(ok(map[string]any{"id": u.id, "size": u.size, "received": len(u.data), "archive": u.archive}))
 	})
-	resp := s.waited(ctx, u.checked, wait, func() any { return map[string]any{"id": u.id, "state": throne.UploadInspecting} })
+	resp := s.waited(ctx, u.checked, wait, func() any { return map[string]any{"id": u.id, "state": rebconnect.UploadInspecting} })
 	if resp != nil && resp.status == 422 {
-		// Throne keeps a refused archive only after it answered 202.
+		// RebConnect keeps a refused archive only after it answered 202.
 		delete(s.uploads, u.id)
 	}
 	return resp
 }
 
 // readArchive describes an archive: one of the fake's own, or else, such as for one of a
-// real Throne, the usual parts.
-func readArchive(data []byte) *throne.Archive {
-	a := &throne.Archive{CreatedAt: time.Now().Format("Mon Jan 2 15:04:05 2006"), Platform: "linux",
-		Parts: []string{throne.PartProfiles, throne.PartRoutes, throne.PartSettings, throne.PartOTP, throne.PartIPLists}}
+// real RebConnect, the usual parts.
+func readArchive(data []byte) *rebconnect.Archive {
+	a := &rebconnect.Archive{CreatedAt: time.Now().Format("Mon Jan 2 15:04:05 2006"), Platform: "linux",
+		Parts: []string{rebconnect.PartProfiles, rebconnect.PartRoutes, rebconnect.PartSettings, rebconnect.PartOTP, rebconnect.PartIPLists}}
 	if len(data) > 5 {
 		json.Unmarshal(data[5:], a)
 	}
@@ -1886,9 +1886,9 @@ func readArchive(data []byte) *throne.Archive {
 func (s *Server) uploadView(u *upload) map[string]any {
 	v := map[string]any{"id": u.id, "size": u.size, "received": len(u.data), "state": u.state}
 	switch u.state {
-	case throne.UploadComplete:
+	case rebconnect.UploadComplete:
 		v["archive"] = u.archive
-	case throne.UploadFailed:
+	case rebconnect.UploadFailed:
 		v["error"] = u.err
 	}
 	return v
@@ -1932,18 +1932,18 @@ func (s *Server) applyRestore(ctx context.Context, r *request) *response {
 	switch {
 	case u == nil:
 		return notFound("No upload %d", r.ids[0])
-	case u.state == throne.UploadUploading:
+	case u.state == rebconnect.UploadUploading:
 		return fail(409, "incomplete", "The upload is not complete")
-	case u.state == throne.UploadInspecting:
+	case u.state == rebconnect.UploadInspecting:
 		return busy("The archive is still being checked")
-	case u.state == throne.UploadFailed:
+	case u.state == rebconnect.UploadFailed:
 		return fail(422, "invalid_archive", "%s", u.err)
 	case s.change != nil || s.testRunning():
 		return busy("A profile is starting or stopping, or a test is running")
 	}
 	if parts == nil {
 		for _, p := range u.archive.Parts {
-			if p != throne.PartSettings && p != throne.PartIcons {
+			if p != rebconnect.PartSettings && p != rebconnect.PartIcons {
 				parts = append(parts, p)
 			}
 		}
@@ -1982,6 +1982,6 @@ func (s *Server) shutdownRequest(_ context.Context, _ *request) *response {
 	if s.change != nil {
 		return busy("A profile is starting or stopping")
 	}
-	s.logf("[Throne] Shutdown requested; fakethrone keeps running, where Throne would exit now")
+	s.logf("[RebConnect] Shutdown requested; fakerebconnect keeps running, where RebConnect would exit now")
 	return accepted(map[string]any{"stopping": true})
 }

@@ -1,4 +1,4 @@
-package throne
+package rebconnect
 
 import (
 	"context"
@@ -11,7 +11,7 @@ import (
 )
 
 // pollInterval is how often RunTest asks for a Job that still runs, Backup for an
-// archive that Throne still builds, and UploadRestore for one that Throne still checks.
+// archive that RebConnect still builds, and UploadRestore for one that RebConnect still checks.
 var pollInterval = time.Second
 
 // api implements the requests of Client and Session.
@@ -32,15 +32,15 @@ func fetch[T any](ctx context.Context, a api, r *call) (*T, error) {
 // query and body may be nil, and path has no query string. Every 2xx status, 202
 // included, is a success; a status of 400 or more returns an *APIError. Call sends body
 // as it is: it adds no wait or timeout field. Without a deadline in ctx it allows for the
-// longest time Throne may hold a request.
+// longest time RebConnect may hold a request.
 func (a api) Call(ctx context.Context, method, path string, query map[string]string, body, out any) error {
 	if !strings.HasPrefix(path, "/") || strings.ContainsAny(path, "?#") {
-		return fmt.Errorf("throne: invalid path %q: want a path such as /v1/status, without a query string", path)
+		return fmt.Errorf("rebconnect: invalid path %q: want a path such as /v1/status, without a query string", path)
 	}
 	return a.do(ctx, &call{method: method, path: path, query: query, body: body, wait: maxWait}, out)
 }
 
-// Response is a response as Throne sent it.
+// Response is a response as RebConnect sent it.
 type Response struct {
 	// Status is below 400, such as 200 or 202.
 	Status int
@@ -48,11 +48,11 @@ type Response struct {
 	Body json.RawMessage
 }
 
-// Send sends any request like Call, and returns the status and body as Throne sent them.
+// Send sends any request like Call, and returns the status and body as RebConnect sent them.
 // A status of 400 or more returns an *APIError.
 func (a api) Send(ctx context.Context, method, path string, query map[string]string, body any) (*Response, error) {
 	if !strings.HasPrefix(path, "/") || strings.ContainsAny(path, "?#") {
-		return nil, fmt.Errorf("throne: invalid path %q: want a path such as /v1/status, without a query string", path)
+		return nil, fmt.Errorf("rebconnect: invalid path %q: want a path such as /v1/status, without a query string", path)
 	}
 	resp := new(Response)
 	if err := a.do(ctx, &call{method: method, path: path, query: query, body: body, wait: maxWait}, resp); err != nil {
@@ -62,8 +62,8 @@ func (a api) Send(ctx context.Context, method, path string, query map[string]str
 }
 
 // Events returns the topics that changed after an earlier Events (GET /v1/events). With
-// q.Wait, Throne holds the request while nothing has changed, so a loop of Events calls
-// follows Throne's changes.
+// q.Wait, RebConnect holds the request while nothing has changed, so a loop of Events calls
+// follows RebConnect's changes.
 func (a api) Events(ctx context.Context, q EventsQuery) (*Events, error) {
 	query := map[string]string{}
 	if q.Instance != "" {
@@ -83,12 +83,12 @@ func waitSeconds(d time.Duration) int {
 	return min(int(d/time.Second), int(maxWait/time.Second))
 }
 
-// Status returns Throne's state (GET /v1/status).
+// Status returns RebConnect's state (GET /v1/status).
 func (a api) Status(ctx context.Context) (*Status, error) {
 	return fetch[Status](ctx, a, &call{method: "GET", path: "/v1/status"})
 }
 
-// Groups lists the groups in Throne's tab order (GET /v1/groups).
+// Groups lists the groups in RebConnect's tab order (GET /v1/groups).
 func (a api) Groups(ctx context.Context) ([]Group, error) {
 	r, err := fetch[struct {
 		Groups []Group `json:"groups"`
@@ -135,27 +135,27 @@ func (a api) Profile(ctx context.Context, id int) (*Profile, error) {
 
 // Connect starts the profile with this ID (PUT /v1/connection) and returns the Status.
 //
-// Unless NoWait is given, Throne responds once the profile runs or failed to start. If
+// Unless NoWait is given, RebConnect responds once the profile runs or failed to start. If
 // the wait ends first, Connect returns the current Status, in state StateConnecting,
-// without an error, and the start carries on in Throne. A profile that already runs is
+// without an error, and the start carries on in RebConnect. A profile that already runs is
 // left alone, at once, unless Restart is given.
 func (a api) Connect(ctx context.Context, id int, opts ...Option) (*Status, error) {
 	return a.connect(ctx, map[string]any{"profile": id}, opts)
 }
 
-// ConnectLast starts the profile Throne would resume: the running one, else the one that
+// ConnectLast starts the profile RebConnect would resume: the running one, else the one that
 // ran last, else the remembered one. It waits like Connect.
 func (a api) ConnectLast(ctx context.Context, opts ...Option) (*Status, error) {
 	return a.connect(ctx, map[string]any{"select": "last"}, opts)
 }
 
 // ConnectLowestLatency starts the selected profile with the lowest latency. sel picks a
-// group and a name, not IDs; a nil sel.Group means the group Throne shows. Throne first
+// group and a name, not IDs; a nil sel.Group means the group RebConnect shows. RebConnect first
 // runs a URL test on every candidate without a recent result (see MaxAge), as part of
 // the wait. It waits like Connect.
 func (a api) ConnectLowestLatency(ctx context.Context, sel Selection, opts ...Option) (*Status, error) {
 	if sel.IDs != nil {
-		return nil, errors.New("throne: ConnectLowestLatency selects by group and name, not by IDs")
+		return nil, errors.New("rebconnect: ConnectLowestLatency selects by group and name, not by IDs")
 	}
 	body := sel.fields(map[string]any{"select": "lowest_latency"})
 	if o := collect(opts); o.maxAge != nil {
@@ -211,7 +211,7 @@ func (a api) SetRoute(ctx context.Context, id int, opts ...Option) (*Status, err
 }
 
 // RouteSchema describes the rules of routing profiles (GET /v1/routes/schema): the
-// attributes a rule takes on Throne's system, the rule types and the outbounds that are not
+// attributes a rule takes on RebConnect's system, the rule types and the outbounds that are not
 // profiles.
 func (a api) RouteSchema(ctx context.Context) (*RouteSchema, error) {
 	return fetch[RouteSchema](ctx, a, &call{method: "GET", path: "/v1/routes/schema"})
@@ -222,7 +222,7 @@ func (a api) RouteDetail(ctx context.Context, id int) (*RouteDetail, error) {
 	return fetch[RouteDetail](ctx, a, &call{method: "GET", path: "/v1/routes/" + strconv.Itoa(id)})
 }
 
-// Warp returns the state of Throne's built-in WARP (GET /v1/warp).
+// Warp returns the state of RebConnect's built-in WARP (GET /v1/warp).
 func (a api) Warp(ctx context.Context) (*Warp, error) {
 	return fetch[Warp](ctx, a, &call{method: "GET", path: "/v1/warp"})
 }
@@ -233,7 +233,7 @@ func (a api) change(ctx context.Context, method, path string, body map[string]an
 	return fetch[Status](ctx, a, waiting(ctx, method, path, body, o, defaultWait))
 }
 
-// waiting returns a call with the waiting fields added to body; def is the timeout Throne
+// waiting returns a call with the waiting fields added to body; def is the timeout RebConnect
 // applies when the body names none.
 func waiting(ctx context.Context, method, path string, body map[string]any, o options, def time.Duration) *call {
 	wait := def
@@ -251,15 +251,15 @@ func waiting(ctx context.Context, method, path string, body map[string]any, o op
 }
 
 // StartTest starts a test of the selected profiles (POST /v1/tests) and returns its Job
-// at once, usually in state JobRunning. Throne runs one test at a time.
+// at once, usually in state JobRunning. RebConnect runs one test at a time.
 func (a api) StartTest(ctx context.Context, kind TestKind, sel Selection) (*Job, error) {
 	return fetch[Job](ctx, a, &call{method: "POST", path: "/v1/tests", body: sel.fields(map[string]any{"kind": kind})})
 }
 
 // RunTest runs a test of the selected profiles to its end and returns the Job with its
-// results. Throne holds the request while the test runs, and RunTest polls the Job if
+// results. RebConnect holds the request while the test runs, and RunTest polls the Job if
 // it still runs after that. If ctx ends or polling fails first, RunTest returns the last
-// Job it saw along with the error; the test goes on in Throne.
+// Job it saw along with the error; the test goes on in RebConnect.
 func (a api) RunTest(ctx context.Context, kind TestKind, sel Selection) (*Job, error) {
 	body := sel.fields(map[string]any{"kind": kind, "wait": true})
 	if t, ok := timeoutFor(ctx); ok {
@@ -319,7 +319,7 @@ func (a api) LiveStats(ctx context.Context) (*LiveStats, error) {
 }
 
 // Traffic returns traffic totals (GET /v1/stats/traffic). It fails with
-// CodeStatsDisabled when traffic statistics are off in Throne.
+// CodeStatsDisabled when traffic statistics are off in RebConnect.
 func (a api) Traffic(ctx context.Context, q TrafficQuery) (*TrafficStats, error) {
 	query := map[string]string{}
 	if q.By != "" {
@@ -338,8 +338,8 @@ func (a api) Traffic(ctx context.Context, q TrafficQuery) (*TrafficStats, error)
 type Selection struct {
 	// IDs picks these profiles, in this order.
 	IDs []int
-	// Group picks the profiles of this group, in Throne's order. Nil means no group;
-	// ConnectLowestLatency then uses the group Throne shows.
+	// Group picks the profiles of this group, in RebConnect's order. Nil means no group;
+	// ConnectLowestLatency then uses the group RebConnect shows.
 	Group *int
 	// Name keeps the profiles whose names match this case-insensitive regular expression
 	// (PCRE syntax) anywhere. "" keeps every profile. Tests and ClearResults take Name
@@ -385,7 +385,7 @@ type Modes struct {
 type TrafficQuery struct {
 	// By is TrafficByProfile or TrafficByApp; "" means by profile.
 	By string
-	// From and To bound the period. A zero time leaves that bound to Throne, which
+	// From and To bound the period. A zero time leaves that bound to RebConnect, which
 	// defaults to the last 24 hours.
 	From, To time.Time
 }
@@ -412,8 +412,8 @@ func collect(opts []Option) options {
 	return o
 }
 
-// NoWait makes Throne respond at once, rather than when the change has finished; the
-// change carries on in Throne. The requests that change the connection then return the
+// NoWait makes RebConnect respond at once, rather than when the change has finished; the
+// change carries on in RebConnect. The requests that change the connection then return the
 // current Status, and the others what their documentation gives for a wait that ended
 // first. It affects every request that takes Options.
 func NoWait() Option {
@@ -427,7 +427,7 @@ func Restart() Option {
 }
 
 // MaxAge makes ConnectLowestLatency count only latency results younger than d, and test
-// the other candidates first. Throne's default is one hour; MaxAge(0) tests them all.
+// the other candidates first. RebConnect's default is one hour; MaxAge(0) tests them all.
 func MaxAge(d time.Duration) Option {
 	s := max(int(d/time.Second), 0)
 	return func(o *options) { o.maxAge = &s }
@@ -444,7 +444,7 @@ func pause(ctx context.Context) error {
 	defer t.Stop()
 	select {
 	case <-ctx.Done():
-		return fmt.Errorf("throne: %w", ctx.Err())
+		return fmt.Errorf("rebconnect: %w", ctx.Err())
 	case <-t.C:
 		return nil
 	}

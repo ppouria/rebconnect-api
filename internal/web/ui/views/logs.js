@@ -8,13 +8,13 @@ import { Notice } from '../components/common.js';
 
 const MAX_LINES = 5000;
 const CHUNK = 200;
-const THRONE_DOWN = {
-  throne_unreachable: 'Throne is not reachable.',
-  throne_timeout: 'Throne does not answer.',
-  throne_rejected: 'Throne refuses the web UI.',
-  restarting: 'Throne is restarting.',
-  starting: 'Throne is starting.',
-  exiting: 'Throne is shutting down.',
+const REBCONNECT_DOWN = {
+  rebconnect_unreachable: 'RebConnect is not reachable.',
+  rebconnect_timeout: 'RebConnect does not answer.',
+  rebconnect_rejected: 'RebConnect refuses the web UI.',
+  restarting: 'RebConnect is restarting.',
+  starting: 'RebConnect is starting.',
+  exiting: 'RebConnect is shutting down.',
 };
 
 // The log is kept as chunks of up to CHUNK lines. Full chunks never change, so their components skip
@@ -79,9 +79,9 @@ export function LogsView() {
   pausedRef.current = paused;
   const [filter, setFilter] = useState('');
   const [follow, setFollow] = useState(true);
-  const [showTime, setShowTime] = useState(() => storageGet('throne.logTime') !== '0');
+  const [showTime, setShowTime] = useState(() => storageGet('rebconnect.logTime') !== '0');
   const [streamError, setStreamError] = useState(null);
-  const [throneDown, setThroneDown] = useState(null);
+  const [rebconnectDown, setRebConnectDown] = useState(null);
   const [heldCount, setHeldCount] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const view = useRef(null);
@@ -120,7 +120,7 @@ export function LogsView() {
         open() {
           if (m.opened) m.reconnected = true;
           m.opened = true;
-          setThroneDown(null);
+          setRebConnectDown(null);
           refresh();
         },
         failed(closed) {
@@ -130,30 +130,30 @@ export function LogsView() {
         },
         events: {
           lines(d) {
-            setThroneDown(null);
+            setRebConnectDown(null);
             let lines = d.lines || [];
             const out = [];
             if (m.reconnected && lines.length) {
               m.reconnected = false;
               const newest = lines[lines.length - 1].seq;
-              if (newest < m.lastSeq) out.push(metaLine(m, '— Throne restarted —'));
+              if (newest < m.lastSeq) out.push(metaLine(m, '— RebConnect restarted —'));
               else lines = lines.filter(l => l.seq > m.lastSeq);
             }
-            if (d.dropped > 0) out.push(metaLine(m, `… ${d.dropped} lines were dropped (Throne keeps the newest ${MAX_LINES}).`));
+            if (d.dropped > 0) out.push(metaLine(m, `… ${d.dropped} lines were dropped (RebConnect keeps the newest ${MAX_LINES}).`));
             for (const l of lines) out.push(makeLine(m, l.text, l.time, l.seq));
             if (lines.length) m.lastSeq = lines[lines.length - 1].seq;
             take(out);
           },
           reset() {
             m.lastSeq = 0;
-            take([metaLine(m, '— Throne restarted —')]);
+            take([metaLine(m, '— RebConnect restarted —')]);
           },
           error(d) {
             es.close();
             setStreamError(d && d.code ? d : { code: 'unknown', message: '' });
           },
-          throne(d) {
-            setThroneDown(d.reachable ? null : d);
+          rebconnect(d) {
+            setRebConnectDown(d.reachable ? null : d);
           },
         },
       });
@@ -209,7 +209,7 @@ export function LogsView() {
   };
 
   const toggleTime = () => {
-    storageSet('throne.logTime', showTime ? '0' : null);
+    storageSet('rebconnect.logTime', showTime ? '0' : null);
     setShowTime(!showTime);
   };
 
@@ -234,7 +234,7 @@ export function LogsView() {
       ${code === 'forbidden'
         ? html`<${Notice} kind="info" icon="shield"><strong>The log needs admin rights.</strong><span>${ADMIN_HELP}</span><//>`
         : code === 'not_found' || code === 'method_not_allowed'
-          ? html`<${Notice} kind="info">This Throne is too old to share its log with the web UI.<//>`
+          ? html`<${Notice} kind="info">This RebConnect is too old to share its log with the web UI.<//>`
           : html`<${Notice} kind="bad" icon="alert"><strong>The log stream stopped.</strong><span>${streamError.message || code}</span><//>`}
       ${code !== 'forbidden' && code !== 'not_found' && html`<p><button type="button" class="btn" onClick=${() => { setStreamError(null); setAttempt(a => a + 1); }}>Try again</button></p>`}
     </div>`;
@@ -256,9 +256,9 @@ export function LogsView() {
       <button type="button" class="icon-btn" aria-label="Copy the shown lines" title="Copy the shown lines" onClick=${copy}><${Icon} name="copy" /></button>
       <button type="button" class="icon-btn" aria-label="Clear the view" title="Clear the view" onClick=${clear}><${Icon} name="trash" /></button>
     </div>
-    ${throneDown && html`<p class="note warn">${THRONE_DOWN[throneDown.code] || THRONE_DOWN.throne_unreachable} The log carries on when it is back.</p>`}
+    ${rebconnectDown && html`<p class="note warn">${REBCONNECT_DOWN[rebconnectDown.code] || REBCONNECT_DOWN.rebconnect_unreachable} The log carries on when it is back.</p>`}
     <div class="log-wrap">
-      <div class="log-view" ref=${view} onScroll=${onScroll} tabindex="0" role="log" aria-label="Throne log" aria-live="off">
+      <div class="log-view" ref=${view} onScroll=${onScroll} tabindex="0" role="log" aria-label="RebConnect log" aria-live="off">
         ${m.total === 0 && html`<div class="log-empty muted">${m.opened ? 'No log lines yet.' : 'Connecting to the log…'}</div>`}
         ${m.chunks.map((c, i) => html`<${LogChunk} key=${c[0] ? c[0].id : i} lines=${c} filter=${q} showTime=${showTime} />`)}
       </div>

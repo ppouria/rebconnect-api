@@ -18,8 +18,8 @@ import (
 	"text/tabwriter"
 	"time"
 
-	throne "github.com/throneproj/Throne-api"
-	"github.com/throneproj/Throne-api/internal/wire"
+	rebconnect "github.com/ppouria/rebconnect-api"
+	"github.com/ppouria/rebconnect-api/internal/wire"
 )
 
 // maxImport is the most bytes import sends from a file or standard input. A request is at
@@ -28,7 +28,7 @@ const maxImport = 900 << 10
 
 // backupParts are the parts of a backup archive.
 var backupParts = []string{
-	throne.PartProfiles, throne.PartRoutes, throne.PartSettings, throne.PartOTP, throne.PartIPLists, throne.PartIcons,
+	rebconnect.PartProfiles, rebconnect.PartRoutes, rebconnect.PartSettings, rebconnect.PartOTP, rebconnect.PartIPLists, rebconnect.PartIcons,
 }
 
 // geoFiles are the files geo update takes.
@@ -36,18 +36,18 @@ var geoFiles = []string{"geoip", "geosite"}
 
 // restoreDefault are the parts backup restore restores without --parts, those the archive
 // holds.
-var restoreDefault = []string{throne.PartProfiles, throne.PartRoutes, throne.PartOTP, throne.PartIPLists}
+var restoreDefault = []string{rebconnect.PartProfiles, rebconnect.PartRoutes, rebconnect.PartOTP, rebconnect.PartIPLists}
 
 func cmdImport(c *cli, fs *flag.FlagSet, args []string) error {
 	var group optInt
-	fs.Var(&group, "group", "import into this group `ID` (default: the group Throne shows)")
-	link := fs.String("url", "", "make Throne download this http or https `URL` and import what it returns")
+	fs.Var(&group, "group", "import into this group `ID` (default: the group RebConnect shows)")
+	link := fs.String("url", "", "make RebConnect download this http or https `URL` and import what it returns")
 	noWait := fs.Bool("no-wait", false, "return at once instead of waiting for the import")
 	pos, err := c.parse(fs, args, 0, 1)
 	if err != nil {
 		return err
 	}
-	var src throne.ImportSource
+	var src rebconnect.ImportSource
 	switch {
 	case len(pos) == 1 && *link != "":
 		return c.usageErr("give FILE, - or --url, not two of them")
@@ -121,7 +121,7 @@ func httpURL(s string) bool {
 
 func cmdSub(c *cli, fs *flag.FlagSet, args []string) error {
 	name := fs.String("name", "", "add: the group's `name` (default: the URL's host)")
-	noAuto := fs.Bool("no-auto-update", false, "add: leave the group out of Throne's automatic updates")
+	noAuto := fs.Bool("no-auto-update", false, "add: leave the group out of RebConnect's automatic updates")
 	noUpdate := fs.Bool("no-update", false, "add: add the group without downloading it now")
 	route := fs.Int("route", -1, "add: give the group's profiles their own routing profile `ID` (default: follow the active one)")
 	importRoute := fs.Bool("import-route", false, "add: keep the routing profile the subscription provides, refreshed on every update")
@@ -143,7 +143,7 @@ func cmdSub(c *cli, fs *flag.FlagSet, args []string) error {
 		case *route < -1:
 			return c.usageErr("--route wants a routing profile ID")
 		}
-		g := throne.NewGroup{Name: *name, URL: pos[1], SkipAutoUpdate: *noAuto, SkipUpdate: *noUpdate, ImportRoute: *importRoute}
+		g := rebconnect.NewGroup{Name: *name, URL: pos[1], SkipAutoUpdate: *noAuto, SkipUpdate: *noUpdate, ImportRoute: *importRoute}
 		if *route >= 0 {
 			g.RouteID = route
 		}
@@ -157,7 +157,7 @@ func cmdSub(c *cli, fs *flag.FlagSet, args []string) error {
 	return c.usageErr("want add or update, not %q", pos[0])
 }
 
-func subAdd(c *cli, g throne.NewGroup, noWait bool) error {
+func subAdd(c *cli, g rebconnect.NewGroup, noWait bool) error {
 	u, err := url.Parse(g.URL)
 	if err != nil || !httpURL(g.URL) {
 		return c.usageErr("want an http or https URL, not %q", g.URL)
@@ -197,7 +197,7 @@ func subUpdate(c *cli, args []string, all, noWait bool) error {
 	if err != nil {
 		return err
 	}
-	var res *throne.UpdateGroupsResult
+	var res *rebconnect.UpdateGroupsResult
 	if all {
 		res, err = cl.UpdateGroups(ctx, waitOptions(noWait)...)
 	} else {
@@ -223,24 +223,24 @@ func subUpdate(c *cli, args []string, all, noWait bool) error {
 
 // updateEach updates groups one after another and gathers the outcomes as UpdateGroups
 // returns them, which --json prints. A failed update of a single group is its error.
-func (c *cli) updateEach(ctx context.Context, cl *throne.Client, ids []int, opts []throne.Option) (*throne.UpdateGroupsResult, error) {
-	res := &throne.UpdateGroupsResult{}
+func (c *cli) updateEach(ctx context.Context, cl *rebconnect.Client, ids []int, opts []rebconnect.Option) (*rebconnect.UpdateGroupsResult, error) {
+	res := &rebconnect.UpdateGroupsResult{}
 	for _, id := range ids {
 		r, err := cl.UpdateGroup(ctx, id, opts...)
-		var apiErr *throne.APIError
+		var apiErr *rebconnect.APIError
 		switch {
 		case errors.As(err, &apiErr) && len(ids) > 1:
 			msg := apiErr.Message
 			if msg == "" {
 				msg = apiErr.Code
 			}
-			res.Results = append(res.Results, throne.GroupUpdate{ID: id, UpdateResult: throne.UpdateResult{Error: msg}})
+			res.Results = append(res.Results, rebconnect.GroupUpdate{ID: id, UpdateResult: rebconnect.UpdateResult{Error: msg}})
 		case err != nil:
 			return nil, err
 		case r.Update == nil:
 			res.Queued = append(res.Queued, id)
 		default:
-			res.Results = append(res.Results, throne.GroupUpdate{ID: id, UpdateResult: *r.Update})
+			res.Results = append(res.Results, rebconnect.GroupUpdate{ID: id, UpdateResult: *r.Update})
 		}
 	}
 	raw, err := json.Marshal(res)
@@ -266,7 +266,7 @@ func cmdGroup(c *cli, fs *flag.FlagSet, args []string) error {
 		if err != nil {
 			return err
 		}
-		res, err := cl.AddGroup(ctx, throne.NewGroup{Name: pos[1]})
+		res, err := cl.AddGroup(ctx, rebconnect.NewGroup{Name: pos[1]})
 		if err != nil {
 			return err
 		}
@@ -338,7 +338,7 @@ func cmdSettings(c *cli, fs *flag.FlagSet, args []string) error {
 	}
 	for _, k := range keys {
 		if _, ok := settings[k]; !ok {
-			return c.usageErr("no setting %q here; run 'thronectl settings' for the list", k)
+			return c.usageErr("no setting %q here; run 'rebctl settings' for the list", k)
 		}
 	}
 	if len(keys) == 0 {
@@ -355,7 +355,7 @@ func cmdSettings(c *cli, fs *flag.FlagSet, args []string) error {
 }
 
 // pickSettings reduces the response body that --json prints to the settings in keys, with
-// their values as Throne sent them.
+// their values as RebConnect sent them.
 func (c *cli) pickSettings(keys []string) error {
 	var all struct {
 		Settings map[string]json.RawMessage `json:"settings"`
@@ -401,7 +401,7 @@ func setSettings(c *cli, args []string) error {
 	return c.show(func(w io.Writer) { writeSettingsChange(w, ch) })
 }
 
-// settingValue turns the text of a setting into what Throne gets: true and false are
+// settingValue turns the text of a setting into what RebConnect gets: true and false are
 // bools, a JSON number is a number, anything else is the text itself.
 func settingValue(s string) any {
 	switch {
@@ -414,7 +414,7 @@ func settingValue(s string) any {
 }
 
 func cmdBackup(c *cli, fs *flag.FlagSet, args []string) error {
-	out := fs.String("o", "", "create: write the archive to `file` (default: throne-backup-<time>.thrbackup here)")
+	out := fs.String("o", "", "create: write the archive to `file` (default: rebconnect-backup-<time>.thrbackup here)")
 	partList := fs.String("parts", "", "the parts, a comma-separated `list` (default: create every part, "+
 		"restore profiles,routes,otp,ip_lists)")
 	yes := fs.Bool("yes", false, "restore: do not ask for confirmation")
@@ -466,7 +466,7 @@ func parseParts(list string) ([]string, error) {
 
 func backupCreate(c *cli, out string, parts []string) error {
 	if out == "" {
-		out = "throne-backup-" + time.Now().Format("20060102-150405") + ".thrbackup"
+		out = "rebconnect-backup-" + time.Now().Format("20060102-150405") + ".thrbackup"
 	}
 	cl, ctx, err := c.open()
 	if err != nil {
@@ -474,7 +474,7 @@ func backupCreate(c *cli, out string, parts []string) error {
 	}
 	// The archive gets its name only once it is complete and checked; CreateTemp makes
 	// the file readable by the owner only.
-	tmp, err := os.CreateTemp(filepath.Dir(out), ".throne-backup-*")
+	tmp, err := os.CreateTemp(filepath.Dir(out), ".rebconnect-backup-*")
 	if err != nil {
 		return err
 	}
@@ -510,12 +510,12 @@ func backupRestore(c *cli, file string, parts []string, yes bool) error {
 	defer f.Close()
 	magic := make([]byte, 4)
 	if _, err := io.ReadFull(f, magic); err != nil || string(magic) != "THRN" {
-		return fmt.Errorf("%s is not a Throne backup archive", file)
+		return fmt.Errorf("%s is not a RebConnect backup archive", file)
 	}
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return err
 	}
-	// Waits while Throne checks the archive, and discards the upload after an error.
+	// Waits while RebConnect checks the archive, and discards the upload after an error.
 	up, err := cl.UploadRestore(ctx, f)
 	if err != nil {
 		return err
@@ -564,8 +564,8 @@ func (c *cli) restoreParts(has, asked []string) ([]string, error) {
 	return asked, nil
 }
 
-// discardUpload deletes an upload in Throne, best effort.
-func discardUpload(cl *throne.Client, id int) {
+// discardUpload deletes an upload in RebConnect, best effort.
+func discardUpload(cl *rebconnect.Client, id int) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	cl.CancelRestore(ctx, id)
@@ -635,7 +635,7 @@ func cmdGeo(c *cli, fs *flag.FlagSet, args []string) error {
 	}
 	opts := waitOptions(*noWait)
 	if *onlyMissing {
-		opts = append(opts, throne.OnlyMissing())
+		opts = append(opts, rebconnect.OnlyMissing())
 	}
 	cl, ctx, err := c.open()
 	if err != nil {
@@ -674,9 +674,9 @@ func cmdRestart(c *cli, fs *flag.FlagSet, args []string) error {
 	}
 	return c.show(func(w io.Writer) {
 		if resume {
-			fmt.Fprintln(w, "Throne is restarting; it starts the running profile again.")
+			fmt.Fprintln(w, "RebConnect is restarting; it starts the running profile again.")
 		} else {
-			fmt.Fprintln(w, "Throne is restarting.")
+			fmt.Fprintln(w, "RebConnect is restarting.")
 		}
 	})
 }
@@ -686,20 +686,20 @@ func cmdShutdown(c *cli, fs *flag.FlagSet, args []string) error {
 	if _, err := c.parse(fs, args, 0, 0); err != nil {
 		return err
 	}
-	if err := c.canConfirm(*yes, "shut Throne down"); err != nil {
+	if err := c.canConfirm(*yes, "shut RebConnect down"); err != nil {
 		return err
 	}
 	cl, _, err := c.open()
 	if err != nil {
 		return err
 	}
-	if !*yes && !c.ask("Shut Throne down?") {
-		return failure{"not confirmed; Throne keeps running"}
+	if !*yes && !c.ask("Shut RebConnect down?") {
+		return failure{"not confirmed; RebConnect keeps running"}
 	}
 	if err := cl.Shutdown(c.context()); err != nil {
 		return err
 	}
-	return c.show(func(w io.Writer) { fmt.Fprintln(w, "Throne is exiting.") })
+	return c.show(func(w io.Writer) { fmt.Fprintln(w, "RebConnect is exiting.") })
 }
 
 func cmdKeygen(c *cli, fs *flag.FlagSet, args []string) error {

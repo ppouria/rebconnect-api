@@ -34,7 +34,7 @@ function Shell() {
   const View = VIEWS[route] || StatusView;
   useEffect(() => {
     const item = NAV_ITEMS.find(it => it.id === route);
-    document.title = item ? `${item.label} · Throne` : 'Throne';
+    document.title = item ? `${item.label} · RebConnect` : 'RebConnect';
     if (first.current) {
       first.current = false;
       return;
@@ -58,7 +58,7 @@ function Offline() {
   const err = useStore(s => s.bootError);
   return html`<main class="login" id="main">
     <div class="login-card">
-      <div class="login-brand"><img src="icon.svg" alt="" width="44" height="44" /><h1>Throne</h1></div>
+      <div class="login-brand"><img src="icon.svg" alt="" width="44" height="44" /><h1>RebConnect</h1></div>
       <p role="alert">${err ? errorText(err) : 'Cannot reach the web UI server.'}</p>
       <button type="button" class="btn primary block" onClick=${() => boot()}>Try again</button>
     </div>

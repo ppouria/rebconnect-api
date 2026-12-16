@@ -1,5 +1,5 @@
-// Package web is the gateway behind thronectl web: it serves the browser app embedded
-// in ui/ and passes its requests to Throne over the Throne API.
+// Package web is the gateway behind rebctl web: it serves the browser app embedded
+// in ui/ and passes its requests to RebConnect over the RebConnect API.
 package web
 
 import (
@@ -18,23 +18,23 @@ import (
 	"sync/atomic"
 	"time"
 
-	throne "github.com/throneproj/Throne-api"
+	rebconnect "github.com/ppouria/rebconnect-api"
 )
 
-// Throne is the part of *throne.Client that the gateway uses.
-type Throne interface {
-	Send(ctx context.Context, method, path string, query map[string]string, body any) (*throne.Response, error)
-	Events(ctx context.Context, q throne.EventsQuery) (*throne.Events, error)
-	Logs(ctx context.Context, q throne.LogQuery) (*throne.Logs, error)
-	Backup(ctx context.Context, w io.Writer, parts []string, opts ...throne.Option) (*throne.BackupInfo, error)
-	UploadRestore(ctx context.Context, r io.ReadSeeker) (*throne.RestoreUpload, error)
+// RebConnect is the part of *rebconnect.Client that the gateway uses.
+type RebConnect interface {
+	Send(ctx context.Context, method, path string, query map[string]string, body any) (*rebconnect.Response, error)
+	Events(ctx context.Context, q rebconnect.EventsQuery) (*rebconnect.Events, error)
+	Logs(ctx context.Context, q rebconnect.LogQuery) (*rebconnect.Logs, error)
+	Backup(ctx context.Context, w io.Writer, parts []string, opts ...rebconnect.Option) (*rebconnect.BackupInfo, error)
+	UploadRestore(ctx context.Context, r io.ReadSeeker) (*rebconnect.RestoreUpload, error)
 }
 
 // Config configures a Server.
 type Config struct {
-	// Throne is the client for Throne, and ThroneAddr its address, for messages.
-	Throne     Throne
-	ThroneAddr string
+	// RebConnect is the client for RebConnect, and RebConnectAddr its address, for messages.
+	RebConnect     RebConnect
+	RebConnectAddr string
 	// Version is the gateway's version, which the app shows.
 	Version string
 	// Listen is the address to listen on, as ParseListen returns it.
@@ -64,10 +64,10 @@ func (e *ConfigError) Error() string { return e.Msg }
 
 // timing holds the intervals of the Server; tests shorten them.
 type timing struct {
-	eventsWait    time.Duration // how long Throne may hold /v1/events and /v1/logs
-	retry         time.Duration // between attempts to reach Throne
+	eventsWait    time.Duration // how long RebConnect may hold /v1/events and /v1/logs
+	retry         time.Duration // between attempts to reach RebConnect
 	minPoll       time.Duration // least time between two long polls that brought nothing
-	statusPoll    time.Duration // /v1/status polling for a Throne without /v1/events
+	statusPoll    time.Duration // /v1/status polling for a RebConnect without /v1/events
 	fullRefresh   time.Duration // every topic while polling /v1/status
 	ping          time.Duration // SSE keep-alive comments
 	loginFloor    time.Duration // least duration of a failed login
@@ -75,7 +75,7 @@ type timing struct {
 	shutdown      time.Duration // graceful shutdown limit
 	streamWrite   time.Duration // write deadline of one SSE event
 	bodyRead      time.Duration // read deadline of a request body, but an archive's
-	recentOK      time.Duration // since a call to Throne succeeded, ErrRejected means a closed connection
+	recentOK      time.Duration // since a call to RebConnect succeeded, ErrRejected means a closed connection
 }
 
 var defaultTiming = timing{
@@ -93,11 +93,11 @@ var defaultTiming = timing{
 	recentOK:      10 * time.Minute,
 }
 
-// Limits on the calls to Throne, which takes 32 connections in all and 8 from an address
+// Limits on the calls to RebConnect, which takes 32 connections in all and 8 from an address
 // other than loopback, and on the requests without a session.
 const (
-	maxThroneRequests = 4 // besides the events hub's and the log follower's
-	maxThroneChanges  = 3 // of them, what other requests than GET may hold
+	maxRebConnectRequests = 4 // besides the events hub's and the log follower's
+	maxRebConnectChanges  = 3 // of them, what other requests than GET may hold
 	maxAnonymous      = 8 // requests in progress per client without a valid session
 	h2Streams         = 32
 )
@@ -105,7 +105,7 @@ const (
 // Server is the gateway. Make one with New.
 type Server struct {
 	cfg         Config
-	throne      Throne
+	rebconnect      RebConnect
 	logf        func(format string, args ...any)
 	loopback    bool
 	allow       map[string]bool
@@ -121,7 +121,7 @@ type Server struct {
 	calls       chan struct{}
 	changes     chan struct{}
 	anonymous   *flightLimiter
-	lastOK      atomic.Int64 // when a call to Throne last got an answer, in Unix nanoseconds
+	lastOK      atomic.Int64 // when a call to RebConnect last got an answer, in Unix nanoseconds
 	hub         *hub
 	logs        *logFollower
 	restore     chan struct{}
@@ -137,10 +137,10 @@ type Server struct {
 }
 
 // New prepares a Server: it creates the state directory, loads or creates the password
-// and, with TLS, the certificate. It does not contact Throne.
+// and, with TLS, the certificate. It does not contact RebConnect.
 func New(cfg Config) (*Server, error) {
-	if cfg.Throne == nil {
-		return nil, errors.New("web: no Throne client")
+	if cfg.RebConnect == nil {
+		return nil, errors.New("web: no RebConnect client")
 	}
 	logf := cfg.Logf
 	if logf == nil {
@@ -164,8 +164,8 @@ func New(cfg Config) (*Server, error) {
 		loopback:  loopback,
 		allow:     allow,
 		verify:    make(chan struct{}, 2),
-		calls:     make(chan struct{}, maxThroneRequests),
-		changes:   make(chan struct{}, maxThroneChanges),
+		calls:     make(chan struct{}, maxRebConnectRequests),
+		changes:   make(chan struct{}, maxRebConnectChanges),
 		anonymous: newFlightLimiter(maxAnonymous),
 		restore:   make(chan struct{}, 1),
 		assets:    embedded(),
@@ -174,7 +174,7 @@ func New(cfg Config) (*Server, error) {
 		conns:     defaultConnLimits,
 		closing:   make(chan struct{}),
 	}
-	s.throne = tracked{cfg.Throne, s}
+	s.rebconnect = tracked{cfg.RebConnect, s}
 	s.ctx, s.cancel = context.WithCancel(context.Background())
 	s.sessions = newSessionStore(func() time.Time { return s.now() })
 	s.limiter = newLoginLimiter()
@@ -185,7 +185,7 @@ func New(cfg Config) (*Server, error) {
 	}
 	if s.created != "" {
 		logf("created the web UI password: %s", s.created)
-		logf("change it with 'thronectl web passwd'")
+		logf("change it with 'rebctl web passwd'")
 	}
 	if cfg.TLS {
 		cert, made, err := loadCertificate(cfg.StateDir, cfg.TLSCert, cfg.TLSKey)
@@ -221,7 +221,7 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 		return err
 	}
 	for _, u := range serveURLs(ln.Addr(), s.tls != nil) {
-		s.logf("serving on %s for Throne at %s", u, s.cfg.ThroneAddr)
+		s.logf("serving on %s for RebConnect at %s", u, s.cfg.RebConnectAddr)
 	}
 	return s.Serve(ctx, ln)
 }
@@ -267,7 +267,7 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	return nil
 }
 
-// Close ends the streams and the calls to Throne that run for the Server's handlers.
+// Close ends the streams and the calls to RebConnect that run for the Server's handlers.
 func (s *Server) Close() {
 	s.endStreams()
 	s.cancel()
@@ -289,7 +289,7 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		closeUnread(w, r)
 		h.Set("Content-Type", "text/plain; charset=utf-8")
 		w.WriteHeader(http.StatusMisdirectedRequest)
-		io.WriteString(w, "421 Misdirected Request: this host name is not accepted; see thronectl web --allow-host\n")
+		io.WriteString(w, "421 Misdirected Request: this host name is not accepted; see rebctl web --allow-host\n")
 		return
 	}
 	if r.ContentLength != 0 {
@@ -329,7 +329,7 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusUnauthorized, codeUnauthenticated, "Sign in first")
 			return
 		}
-		writeError(w, http.StatusNotFound, throne.CodeNotFound, "Unknown path")
+		writeError(w, http.StatusNotFound, rebconnect.CodeNotFound, "Unknown path")
 	default:
 		s.serveAsset(w, r)
 	}
@@ -359,7 +359,7 @@ func (s *Server) withSession(w http.ResponseWriter, r *http.Request, method stri
 	}
 	if method != "" && r.Method != method {
 		w.Header().Set("Allow", method)
-		writeError(w, http.StatusMethodNotAllowed, throne.CodeMethodNotAllowed, "Use "+method)
+		writeError(w, http.StatusMethodNotAllowed, rebconnect.CodeMethodNotAllowed, "Use "+method)
 		return
 	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead && !s.originOK(r) {

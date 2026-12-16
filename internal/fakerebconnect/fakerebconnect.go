@@ -1,13 +1,13 @@
-// Package fakethrone is an in-memory Throne for developing clients of the Throne API, such
-// as the web UI of thronectl web, without a real Throne. It speaks the wire protocol and
+// Package fakerebconnect is an in-memory RebConnect for developing clients of the RebConnect API, such
+// as the web UI of rebctl web, without a real RebConnect. It speaks the wire protocol and
 // answers every request of spec/api.md plausibly, from made-up data that requests and time
 // change: profiles start and stop, tests fill in results, traffic flows and the log grows.
-// It reports itself as headless Throne and answers admin requests from every client.
+// It reports itself as headless RebConnect and answers admin requests from every client.
 //
 // Run it with
 //
-//	go run ./internal/fakethrone/cmd -listen 127.0.0.1:19095 -key-file fake.key
-package fakethrone
+//	go run ./internal/fakerebconnect/cmd -listen 127.0.0.1:19095 -key-file fake.key
+package fakerebconnect
 
 import (
 	"context"
@@ -26,35 +26,35 @@ import (
 	"time"
 	"unicode/utf8"
 
-	throne "github.com/throneproj/Throne-api"
-	"github.com/throneproj/Throne-api/internal/wire"
+	rebconnect "github.com/ppouria/rebconnect-api"
+	"github.com/ppouria/rebconnect-api/internal/wire"
 )
 
 // Version is the version the fake reports in its Status.
-const Version = "1.4.0+fakethrone"
+const Version = "1.4.0+fakerebconnect"
 
 const (
 	maxLogLines   = 5000
 	maxLogBytes   = 4 << 20
 	maxLineLength = 8192
-	// idle is how long a connection may wait for a request, as in Throne.
+	// idle is how long a connection may wait for a request, as in RebConnect.
 	idle = 60 * time.Second
 )
 
 // topics are the topics of GET /v1/events, in their order.
-var topics = []string{throne.TopicStatus, throne.TopicGroups, throne.TopicProfiles, throne.TopicTests, throne.TopicSettings}
+var topics = []string{rebconnect.TopicStatus, rebconnect.TopicGroups, rebconnect.TopicProfiles, rebconnect.TopicTests, rebconnect.TopicSettings}
 
 // Config configures a Server.
 type Config struct {
-	// Key is the key in its text form, as thronectl keygen prints it.
+	// Key is the key in its text form, as rebctl keygen prints it.
 	Key string
-	// Seed picks the made-up data: the same seed makes the same Throne.
+	// Seed picks the made-up data: the same seed makes the same RebConnect.
 	Seed uint64
 	// Log, when not nil, gets every line of the fake's log too.
 	Log io.Writer
 }
 
-// Server is a running fake Throne.
+// Server is a running fake RebConnect.
 type Server struct {
 	cfg  Config
 	key  [wire.KeySize]byte
@@ -73,12 +73,12 @@ type Server struct {
 
 	instance      string
 	groups        []*group
-	profiles      map[int]*throne.Profile
+	profiles      map[int]*rebconnect.Profile
 	homes         map[int]string // the country of each profile's exit
 	nextProfile   int
 	nextGroup     int
-	shown         int // the group Throne shows
-	routes        []throne.Route
+	shown         int // the group RebConnect shows
+	routes        []rebconnect.Route
 	routeData     map[int]*routeData
 	activeRoute   int
 	outbounds     map[int]map[string]any // the configurations of profiles, made up when first read
@@ -96,7 +96,7 @@ type Server struct {
 	settings      map[string]any
 	jobs          []*job // newest first
 	nextJob       int
-	live          throne.LiveStats
+	live          rebconnect.LiveStats
 	hour0         int64 // the start of the first hour of the traffic series
 	traffic       map[string]*series
 	geo           []*geoFile
@@ -107,7 +107,7 @@ type Server struct {
 	nextBackup    int
 	nextUpload    int
 
-	lines     []throne.LogLine
+	lines     []rebconnect.LogLine
 	lineBytes int
 	seq       int64
 	logWake   chan struct{}
@@ -134,7 +134,7 @@ type group struct {
 type op struct {
 	done   chan struct{}
 	resp   *response
-	result throne.UpdateResult // of a subscription update
+	result rebconnect.UpdateResult // of a subscription update
 	thens  []func()
 }
 
@@ -160,7 +160,7 @@ func (o *op) then(f func()) {
 }
 
 type job struct {
-	throne.Job
+	rebconnect.Job
 	ended *op
 }
 
@@ -192,7 +192,7 @@ type upload struct {
 	sha     string
 	data    []byte
 	state   string
-	archive *throne.Archive
+	archive *rebconnect.Archive
 	err     string
 	checked *op
 	seen    time.Time
@@ -202,7 +202,7 @@ type upload struct {
 func Start(addr string, cfg Config) (*Server, error) {
 	k, err := base64.RawURLEncoding.DecodeString(strings.TrimSpace(cfg.Key))
 	if err != nil || len(k) != wire.KeySize {
-		return nil, errors.New("fakethrone: the key is not 43 characters of base64url that decode to 32 bytes")
+		return nil, errors.New("fakerebconnect: the key is not 43 characters of base64url that decode to 32 bytes")
 	}
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
@@ -214,11 +214,11 @@ func Start(addr string, cfg Config) (*Server, error) {
 	s.mu.Lock()
 	s.seed()
 	s.begin()
-	s.logf("Throne %s (fakethrone, seed %d) started headless", Version, cfg.Seed)
-	s.logf("[API] Listening on %s; fakethrone answers admin requests from every client", ln.Addr())
-	s.logf("[Core] ThroneCore started, pid %d", 4000+s.rnd.IntN(5000))
+	s.logf("RebConnect %s (fakerebconnect, seed %d) started headless", Version, cfg.Seed)
+	s.logf("[API] Listening on %s; fakerebconnect answers admin requests from every client", ln.Addr())
+	s.logf("[Core] RebCore started, pid %d", 4000+s.rnd.IntN(5000))
 	if p := s.profiles[s.running]; p != nil {
-		s.logf("[Throne] Resuming %s", p.Name)
+		s.logf("[RebConnect] Resuming %s", p.Name)
 		s.logf("%s sing-box started (%.2fs)", level("INFO"), 0.2+s.rnd.Float64()/2)
 	}
 	s.mu.Unlock()
@@ -267,14 +267,14 @@ func (s *Server) begin() {
 	s.restartNeeded = false
 }
 
-// restart restarts the fake as Throne restarts: every connection drops, requests get code
+// restart restarts the fake as RebConnect restarts: every connection drops, requests get code
 // for a while, and then a new run starts the profile that ran.
 func (s *Server) restart(code string) {
 	resume := s.state == "running" || s.state == "connecting"
-	s.logf("[Throne] Restarting")
+	s.logf("[RebConnect] Restarting")
 	s.down = code
 	s.state, s.running, s.change = "idle", -1, nil
-	s.live = throne.LiveStats{}
+	s.live = rebconnect.LiveStats{}
 	s.endLife()
 	for nc := range s.conns {
 		nc.Close()
@@ -285,10 +285,10 @@ func (s *Server) restart(code string) {
 		s.after(time.Second, func() {
 			s.down = ""
 			s.begin()
-			s.logf("Throne %s (fakethrone) started headless after a restart", Version)
-			s.logf("[Core] ThroneCore started, pid %d", 4000+s.rnd.IntN(5000))
+			s.logf("RebConnect %s (fakerebconnect) started headless after a restart", Version)
+			s.logf("[Core] RebCore started, pid %d", 4000+s.rnd.IntN(5000))
 			if resume && s.profiles[s.last] != nil {
-				s.logf("[Throne] Resuming %s", s.profiles[s.last].Name)
+				s.logf("[RebConnect] Resuming %s", s.profiles[s.last].Name)
 				s.startProfile(s.last, time.Second)
 			}
 		})
@@ -453,14 +453,14 @@ func (s *Server) respond(msg []byte, client string) *response {
 	s.mu.Unlock()
 	switch down {
 	case "restarting":
-		return fail(503, down, "Throne is restarting")
+		return fail(503, down, "RebConnect is restarting")
 	case "starting":
-		return fail(503, down, "Throne is starting; try again in a moment")
+		return fail(503, down, "RebConnect is starting; try again in a moment")
 	}
 	return s.dispatch(ctx, &r)
 }
 
-// logf adds text to the log as Throne does: a line per line of it, empty ones left out,
+// logf adds text to the log as RebConnect does: a line per line of it, empty ones left out,
 // long ones cut. s.mu is held.
 func (s *Server) logf(format string, args ...any) {
 	now := time.Now().Unix()
@@ -473,7 +473,7 @@ func (s *Server) logf(format string, args ...any) {
 			line = string([]rune(line)[:maxLineLength-1]) + "…"
 		}
 		s.seq++
-		s.lines = append(s.lines, throne.LogLine{Seq: s.seq, Time: now, Text: line})
+		s.lines = append(s.lines, rebconnect.LogLine{Seq: s.seq, Time: now, Text: line})
 		s.lineBytes += len(line)
 		if s.cfg.Log != nil {
 			fmt.Fprintln(s.cfg.Log, line)
@@ -583,9 +583,9 @@ func (s *Server) getLogs(ctx context.Context, r *request) *response {
 	}
 }
 
-func logsBody(instance string, cursor int64, more bool, dropped int64, lines []throne.LogLine) map[string]any {
+func logsBody(instance string, cursor int64, more bool, dropped int64, lines []rebconnect.LogLine) map[string]any {
 	return map[string]any{"instance": instance, "cursor": cursor, "more": more, "dropped": dropped,
-		"lines": append([]throne.LogLine{}, lines...)}
+		"lines": append([]rebconnect.LogLine{}, lines...)}
 }
 
 func (s *Server) getEvents(ctx context.Context, r *request) *response {
@@ -686,7 +686,7 @@ func (s *Server) addGroup(name, link string) *group {
 	return g
 }
 
-func (s *Server) addProfile(g *group, e entry) *throne.Profile {
+func (s *Server) addProfile(g *group, e entry) *rebconnect.Profile {
 	p := e.profile
 	p.ID, p.Group = s.nextProfile, g.id
 	s.nextProfile++
@@ -703,7 +703,7 @@ func (s *Server) addProfile(g *group, e entry) *throne.Profile {
 func (s *Server) madeUp() entry {
 	pl := places[s.rnd.IntN(len(places))]
 	n := 1 + s.rnd.IntN(20)
-	return entry{home: pl.cc, profile: throne.Profile{
+	return entry{home: pl.cc, profile: rebconnect.Profile{
 		Name:    fmt.Sprintf("%s %s %02d", flag(pl.cc), pl.city, n),
 		Type:    protocols[s.rnd.IntN(len(protocols))],
 		Address: fmt.Sprintf("%s-%02d.provider.example.net:%d", strings.ToLower(pl.cc), n, []int{443, 443, 8443, 2053}[s.rnd.IntN(4)]),
@@ -713,12 +713,12 @@ func (s *Server) madeUp() entry {
 // seed makes up the data the fake starts with. s.mu is held.
 func (s *Server) seed() {
 	now := time.Now().Unix()
-	s.profiles, s.homes, s.traffic = map[int]*throne.Profile{}, map[int]string{}, map[string]*series{}
+	s.profiles, s.homes, s.traffic = map[int]*rebconnect.Profile{}, map[int]string{}, map[string]*series{}
 	s.running, s.last, s.state, s.killSwitch = -1, -1, "idle", "off"
 
 	def := s.addGroup("Default", "")
 	for i, pl := range places[:12] {
-		s.addProfile(def, entry{home: pl.cc, profile: throne.Profile{Name: pl.cc + " " + pl.city,
+		s.addProfile(def, entry{home: pl.cc, profile: rebconnect.Profile{Name: pl.cc + " " + pl.city,
 			Type: protocols[s.rnd.IntN(len(protocols))], Address: fmt.Sprintf("%s%d.example.com:443", strings.ToLower(pl.cc), i+1)}})
 	}
 	provider := s.addGroup("Provider", "https://sub.example.com/api/v1/client/subscribe?token=fake")
@@ -739,7 +739,7 @@ func (s *Server) seed() {
 		{"Hysteria JP", "hysteria2", "jp.example.org:443", "JP"},
 		{"AnyTLS SG", "anytls", "sg.example.org:443", "SG"},
 	} {
-		s.addProfile(work, entry{home: w.cc, profile: throne.Profile{Name: w.name, Type: w.typ, Address: w.addr}})
+		s.addProfile(work, entry{home: w.cc, profile: rebconnect.Profile{Name: w.name, Type: w.typ, Address: w.addr}})
 	}
 	old := s.addGroup("Old provider", "https://old.example.net/sub/fake")
 	old.archived, old.updatedAt = true, now-40*86400
@@ -754,24 +754,24 @@ func (s *Server) seed() {
 			}
 			x := s.rnd.Float64()
 			if x < 0.6 {
-				s.measure(throne.TestLatency, p)
+				s.measure(rebconnect.TestLatency, p)
 				p.LatencyAt -= s.rnd.Int64N(7200)
 			}
 			if x < 0.35 {
-				s.measure(throne.TestIP, p)
+				s.measure(rebconnect.TestIP, p)
 			}
 			if x < 0.2 {
-				s.measure(throne.TestSpeed, p)
+				s.measure(rebconnect.TestSpeed, p)
 			}
 		}
 	}
 	s.shown = def.id
 
-	s.routes = []throne.Route{{ID: 0, Name: "Default", SourceGroupID: -1}, {ID: 1, Name: "Bypass LAN and China", SourceGroupID: -1},
+	s.routes = []rebconnect.Route{{ID: 0, Name: "Default", SourceGroupID: -1}, {ID: 1, Name: "Bypass LAN and China", SourceGroupID: -1},
 		{ID: 2, Name: "Global", SourceGroupID: -1}, {ID: 3, Name: "Iran direct", SourceGroupID: -1}}
 	s.seedRoutes(work.profiles[0])
 	s.outbounds = map[int]map[string]any{}
-	s.warp = warpState{mode: throne.WarpWireGuard}
+	s.warp = warpState{mode: rebconnect.WarpWireGuard}
 	s.settings = map[string]any{
 		"remember_enable": true, "log_level": "info", "xray_log_level": "warning", "inbound_enabled": true,
 		"inbound_address": "127.0.0.1", "inbound_port": 2080, "test_url": "https://www.gstatic.com/generate_204",
@@ -806,10 +806,10 @@ func (s *Server) seed() {
 		s.traffic["app:"+app] = s.history(nil, app, 5_000_000+s.rnd.Int64N(300_000_000))
 	}
 
-	// Like headless Throne, the fake resumes the profile that ran.
+	// Like headless RebConnect, the fake resumes the profile that ran.
 	s.state, s.running, s.last = "running", provider.profiles[2], provider.profiles[2]
 	// Added last, so that the data of every seed stays as it was.
-	s.addProfile(work, entry{home: "US", profile: throne.Profile{Name: "Local tool (Extra Core)", Type: "extracore", Address: "127.0.0.1:10808"}})
+	s.addProfile(work, entry{home: "US", profile: rebconnect.Profile{Name: "Local tool (Extra Core)", Type: "extracore", Address: "127.0.0.1:10808"}})
 }
 
 // history makes up the hourly traffic of the last 30 days, busier in the evening.
@@ -847,7 +847,7 @@ func (s *Server) addTraffic(key string, id *int, name string, up, down int64) {
 func (s *Server) flow() {
 	p := s.profiles[s.running]
 	if s.state != "running" || s.down != "" || p == nil {
-		s.live = throne.LiveStats{}
+		s.live = rebconnect.LiveStats{}
 		s.tracked, s.trackedAt = nil, 0
 		return
 	}
@@ -873,16 +873,16 @@ func (s *Server) flow() {
 	s.addTraffic("app:"+app, nil, app, s.live.Proxy.Up+s.live.Direct.Up, s.live.Proxy.Down+s.live.Direct.Down)
 }
 
-// chatter adds a line to the log, as the core and Throne write them. s.mu is held.
+// chatter adds a line to the log, as the core and RebConnect write them. s.mu is held.
 func (s *Server) chatter() {
 	p := s.profiles[s.running]
 	if s.state != "running" || p == nil {
 		lines := []string{
-			"[Throne] No profile runs",
+			"[RebConnect] No profile runs",
 			fmt.Sprintf("%s dns: cache holds %d entries", level("DEBUG"), s.rnd.IntN(300)),
 			"[Updater] No update available",
 			fmt.Sprintf("[Subscription] Provider: next automatic update in %dh %dm", s.rnd.IntN(6), s.rnd.IntN(60)),
-			"[Throne] Saved the traffic statistics",
+			"[RebConnect] Saved the traffic statistics",
 		}
 		s.logf("%s", lines[s.rnd.IntN(len(lines))])
 		return

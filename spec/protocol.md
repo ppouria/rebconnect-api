@@ -1,8 +1,8 @@
-# Throne API wire protocol, version 1
+# RebConnect API wire protocol, version 1
 
-The Throne API carries JSON requests over TCP. Every message is encrypted and
-authenticated with a 32-byte key that Throne and the client share. Without the key nobody
-can read the traffic or send requests, whether Throne listens on loopback or on a LAN.
+The RebConnect API carries JSON requests over TCP. Every message is encrypted and
+authenticated with a 32-byte key that RebConnect and the client share. Without the key nobody
+can read the traffic or send requests, whether RebConnect listens on loopback or on a LAN.
 
 This document is normative. [api.md](api.md) lists the requests.
 [vectors/v1.json](vectors/v1.json) holds test vectors that every implementation must pass.
@@ -16,16 +16,16 @@ This document is normative. [api.md](api.md) lists the requests.
 
 ## The key
 
-Throne generates the key: 32 random bytes. Its text form is base64url without padding
-(RFC 4648, section 5), which is 43 characters. Throne shows and copies the key in this
-form, and clients read it from the `THRONE_KEY` environment variable or a key file.
+RebConnect generates the key: 32 random bytes. Its text form is base64url without padding
+(RFC 4648, section 5), which is 43 characters. RebConnect shows and copies the key in this
+form, and clients read it from the `REBCONNECT_KEY` environment variable or a key file.
 
 A client rejects a key that does not decode to exactly 32 bytes. Surrounding whitespace,
 such as the newline at the end of a key file, is ignored.
 
 ## Connection
 
-The client opens a TCP connection to Throne. The default port is 9095.
+The client opens a TCP connection to RebConnect. The default port is 9095.
 
 ### Handshake
 
@@ -42,8 +42,8 @@ server that does not support the version closes the connection.
 Both sides then derive two 32-byte keys:
 
 ```
-k_c2s = HMAC-SHA256(K, "throne-api/1 c2s" || S || C)
-k_s2c = HMAC-SHA256(K, "throne-api/1 s2c" || S || C)
+k_c2s = HMAC-SHA256(K, "rebconnect-api/1 c2s" || S || C)
+k_s2c = HMAC-SHA256(K, "rebconnect-api/1 s2c" || S || C)
 ```
 
 K is the 32-byte key. The labels are ASCII, 16 bytes each, with no terminator. k_c2s
@@ -133,7 +133,7 @@ their own read timeout above the `timeout` they ask for.
 The protocol provides the following:
 
 - Only a holder of the key can produce frames that the other side accepts. So only a
-  holder of the key can send requests, and only Throne can answer them.
+  holder of the key can send requests, and only RebConnect can answer them.
 - The messages are encrypted. Someone watching the network sees frame sizes and timing,
   not contents.
 - Frames cannot be replayed. S and C are fresh for every connection, so a frame from one
@@ -145,7 +145,7 @@ The protocol provides the following:
 The protocol does not provide the following:
 
 - Forward secrecy. Anyone who learns the key can decrypt traffic they recorded earlier.
-  Generating a new key in Throne ends this for future connections.
+  Generating a new key in RebConnect ends this for future connections.
 - Hiding that a connection exists, when it is used or how large its messages are.
 - Limits on what a key holder can do. The key grants every request in api.md; only the
   client's address limits the admin requests (see [Scope](api.md#scope)).

@@ -56,7 +56,7 @@ func loadCertificate(stateDir, certFile, keyFile string) (cert tls.Certificate, 
 	return cert, true, err
 }
 
-// selfSigned creates an ECDSA P-256 certificate for "Throne web UI", valid for 10 years,
+// selfSigned creates an ECDSA P-256 certificate for "RebConnect web UI", valid for 10 years,
 // for localhost, the loopback addresses, the host name and the addresses of the network
 // interfaces.
 func selfSigned(now time.Time) (certPEM, keyPEM []byte, err error) {
@@ -70,7 +70,7 @@ func selfSigned(now time.Time) (certPEM, keyPEM []byte, err error) {
 	}
 	tmpl := &x509.Certificate{
 		SerialNumber:          serial,
-		Subject:               pkix.Name{CommonName: "Throne web UI"},
+		Subject:               pkix.Name{CommonName: "RebConnect web UI"},
 		NotBefore:             now.Add(-time.Hour),
 		NotAfter:              now.Add(certValidity),
 		KeyUsage:              x509.KeyUsageDigitalSignature,

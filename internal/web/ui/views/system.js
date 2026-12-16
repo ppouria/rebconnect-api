@@ -11,14 +11,14 @@ function yesNo(v) {
   return v ? html`<span class="ok">Yes</span>` : html`<span class="bad">No</span>`;
 }
 
-function ThroneInfo() {
+function RebConnectInfo() {
   const status = useStore(s => s.status);
   const adminDenied = useStore(s => s.adminDenied);
-  if (!status) return html`<section class="card"><div class="card-head"><h2>Throne</h2></div><p class="muted">Not known yet.</p></section>`;
+  if (!status) return html`<section class="card"><div class="card-head"><h2>RebConnect</h2></div><p class="muted">Not known yet.</p></section>`;
   const caps = status.capabilities || {};
   const inbound = status.inbound || {};
-  return html`<section class="card" aria-labelledby="sys-throne">
-    <div class="card-head"><h2 id="sys-throne">Throne</h2></div>
+  return html`<section class="card" aria-labelledby="sys-rebconnect">
+    <div class="card-head"><h2 id="sys-rebconnect">RebConnect</h2></div>
     <dl class="facts">
       <dt>Version</dt><dd>${status.version || '—'}</dd>
       <dt>Mode</dt><dd>${caps.headless ? 'Headless' : 'With a window'}</dd>
@@ -36,12 +36,12 @@ function GatewayInfo() {
   return html`<section class="card" aria-labelledby="sys-gateway">
     <div class="card-head"><h2 id="sys-gateway">Web UI server</h2></div>
     <dl class="facts">
-      <dt>thronectl</dt><dd>${gw.version || '—'}</dd>
-      <dt>Throne address</dt><dd class="mono">${gw.throne || '—'}</dd>
+      <dt>rebctl</dt><dd>${gw.version || '—'}</dd>
+      <dt>RebConnect address</dt><dd class="mono">${gw.rebconnect || '—'}</dd>
       <dt>HTTPS</dt><dd>${gw.tls ? 'On' : html`<span class="warn">Off</span>`}</dd>
       ${gw.fingerprint && html`<dt>Certificate SHA-256</dt>
         <dd><div class="fingerprint"><code class="mono">${gw.fingerprint}</code><${CopyButton} text=${gw.fingerprint} label="Copy the fingerprint" /></div>
-          <small class="muted">Compare it with the one thronectl web printed at its start before you trust the certificate.</small></dd>`}
+          <small class="muted">Compare it with the one rebctl web printed at its start before you trust the certificate.</small></dd>`}
     </dl>
   </section>`;
 }
@@ -78,9 +78,9 @@ function PasswordCard() {
   return html`<section class="card" aria-labelledby="sys-password">
     <div class="card-head"><h2 id="sys-password">Password</h2></div>
     ${passwordFile
-      ? html`<p class="muted">The password comes from a password file (<code>--password-file</code>). Change it there and restart thronectl web.</p>`
+      ? html`<p class="muted">The password comes from a password file (<code>--password-file</code>). Change it there and restart rebctl web.</p>`
       : html`<form onSubmit=${submit}>
-        <input type="text" name="username" autocomplete="username" value="throne" hidden readOnly />
+        <input type="text" name="username" autocomplete="username" value="rebconnect" hidden readOnly />
         <div class="field">
           <label for="pw-current">Current password</label>
           <input id="pw-current" class="input" type="password" autocomplete="current-password" value=${current}
@@ -115,15 +115,15 @@ function ProgramCard() {
 
   const restart = async () => {
     const ok = await confirmDialog({
-      title: 'Restart Throne',
-      message: 'Throne restarts and the connection drops for a moment. A headless Throne under a service manager exits and is started again by it.',
+      title: 'Restart RebConnect',
+      message: 'RebConnect restarts and the connection drops for a moment. A headless RebConnect under a service manager exits and is started again by it.',
       confirmLabel: 'Restart',
     });
     if (!ok) return;
     setWorking(true);
     try {
       const r = await api.post('api/v1/restart');
-      waitForRestart(r.resume ? 'Throne is restarting and resumes the running profile…' : 'Throne is restarting…');
+      waitForRestart(r.resume ? 'RebConnect is restarting and resumes the running profile…' : 'RebConnect is restarting…');
     } catch (e) {
       toastError(e, 'Restart failed');
     } finally {
@@ -133,8 +133,8 @@ function ProgramCard() {
 
   const shutdown = async () => {
     const ok = await confirmDialog({
-      title: 'Shut down Throne',
-      message: 'Throne exits and the connection through it ends. The web UI cannot start it again: its service manager or container restart policy may, or you start it yourself.',
+      title: 'Shut down RebConnect',
+      message: 'RebConnect exits and the connection through it ends. The web UI cannot start it again: its service manager or container restart policy may, or you start it yourself.',
       confirmLabel: 'Shut down',
       danger: true,
     });
@@ -142,7 +142,7 @@ function ProgramCard() {
     setWorking(true);
     try {
       await api.post('api/v1/shutdown');
-      toast('Throne is shutting down.');
+      toast('RebConnect is shutting down.');
     } catch (e) {
       toastError(e, 'Shut down failed');
     } finally {
@@ -152,10 +152,10 @@ function ProgramCard() {
 
   return html`<section class="card" aria-labelledby="sys-program">
     <div class="card-head"><h2 id="sys-program">Program</h2></div>
-    ${adminDenied && html`<${Notice} kind="info" icon="shield">Restart and shut down need admin rights on Throne.<//>`}
+    ${adminDenied && html`<${Notice} kind="info" icon="shield">Restart and shut down need admin rights on RebConnect.<//>`}
     <div class="actions">
-      <button type="button" class="btn" disabled=${disabled} onClick=${restart}><${Icon} name="restart" />Restart Throne</button>
-      <button type="button" class="btn danger" disabled=${disabled} onClick=${shutdown}><${Icon} name="power" />Shut down Throne</button>
+      <button type="button" class="btn" disabled=${disabled} onClick=${restart}><${Icon} name="restart" />Restart RebConnect</button>
+      <button type="button" class="btn danger" disabled=${disabled} onClick=${shutdown}><${Icon} name="power" />Shut down RebConnect</button>
     </div>
   </section>`;
 }
@@ -174,7 +174,7 @@ export function SystemView() {
   return html`<div class="view">
     <h1 class="view-title">System</h1>
     <div class="grid">
-      <${ThroneInfo} />
+      <${RebConnectInfo} />
       <${GatewayInfo} />
       <${PasswordCard} />
       <${ProgramCard} />

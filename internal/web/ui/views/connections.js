@@ -81,7 +81,7 @@ export function ConnectionsView() {
   const errorRef = useRef(null);
   errorRef.current = res.error;
   const [filter, setFilter] = useState('');
-  const [showClosed, setShowClosed] = useState(() => storageGet('throne.connClosed') !== '0');
+  const [showClosed, setShowClosed] = useState(() => storageGet('rebconnect.connClosed') !== '0');
   const [sort, setSort] = useState({ key: '', desc: false });
   const [limit, setLimit] = useState(PAGE);
   const [closing, setClosing] = useState(() => new Set());
@@ -89,7 +89,7 @@ export function ConnectionsView() {
   useEffect(() => {
     const tick = () => {
       const st = getState();
-      if (document.visibilityState !== 'visible' || st.gatewayLost || !st.throne.reachable || st.unavailable || st.restartWait) return;
+      if (document.visibilityState !== 'visible' || st.gatewayLost || !st.rebconnect.reachable || st.unavailable || st.restartWait) return;
       if (errorRef.current && STOPPED.has(errorRef.current.code)) return;
       res.reload();
     };
@@ -115,7 +115,7 @@ export function ConnectionsView() {
   }, [q, sort, showClosed]);
 
   const toggleClosed = () => {
-    storageSet('throne.connClosed', showClosed ? '0' : null);
+    storageSet('rebconnect.connClosed', showClosed ? '0' : null);
     setShowClosed(!showClosed);
   };
   const onSort = col => setSort(s => {
@@ -163,17 +163,17 @@ export function ConnectionsView() {
       <h1 class="view-title">Connections</h1>
       ${err.code === 'forbidden'
         ? html`<${Notice} kind="info" icon="shield"><strong>The connection list needs admin rights.</strong><span>${ADMIN_HELP}</span><//>`
-        : html`<${Notice} kind="info">This Throne is too old to list its connections.<//>`}
+        : html`<${Notice} kind="info">This RebConnect is too old to list its connections.<//>`}
       <p><button type="button" class="btn" onClick=${res.reload}>Try again</button></p>
     </div>`;
   }
 
   let body;
   if (!data && err && err.code === 'stats_disabled') {
-    body = html`<${Notice} kind="info">Throne lists connections only while connection statistics are on in its basic settings.<//>`;
+    body = html`<${Notice} kind="info">RebConnect lists connections only while connection statistics are on in its basic settings.<//>`;
   } else if (!data) body = err ? html`<${ErrorBox} error=${err} onRetry=${res.reload} />` : html`<${Loading} />`;
   else if (!data.running) body = html`<p class="empty">No profile is running, so there are no connections.</p>`;
-  else if (!data.updated_at) body = html`<${Loading} text="Waiting for Throne's first list…" />`;
+  else if (!data.updated_at) body = html`<${Loading} text="Waiting for RebConnect's first list…" />`;
   else if (!rows.length) body = html`<p class="empty">No connections yet.</p>`;
   else if (!shown.length) body = html`<p class="empty">${q ? `No connection matches “${filter.trim()}”.` : 'No open connections. Show the closed ones to see the rest.'}</p>`;
   else {
@@ -208,7 +208,7 @@ export function ConnectionsView() {
       <div class="conn-sort">
         <select class="input sort" aria-label="Sort by" value=${sort.key}
           onChange=${e => { const col = COLUMNS.find(c => c.key === e.currentTarget.value); setSort({ key: col ? col.key : '', desc: !!(col && col.numeric) }); }}>
-          <option value="">Throne order</option>
+          <option value="">RebConnect order</option>
           ${COLUMNS.map(col => html`<option key=${col.key} value=${col.key}>${col.label}</option>`)}
         </select>
         <button type="button" class="icon-btn" aria-label="Reverse the order" aria-pressed=${sort.desc ? 'true' : 'false'}

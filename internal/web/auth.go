@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	throne "github.com/throneproj/Throne-api"
+	rebconnect "github.com/ppouria/rebconnect-api"
 )
 
 // Error codes of the gateway itself.
@@ -21,12 +21,12 @@ const (
 	codeBadPassword       = "bad_password"
 	codeRateLimited       = "rate_limited"
 	codePasswordFile      = "password_file"
-	codeThroneUnreachable = "throne_unreachable"
-	codeThroneRejected    = "throne_rejected"
-	codeThroneTimeout     = "throne_timeout"
+	codeRebConnectUnreachable = "rebconnect_unreachable"
+	codeRebConnectRejected    = "rebconnect_rejected"
+	codeRebConnectTimeout     = "rebconnect_timeout"
 )
 
-// Body limits: /auth bodies are a password or two, /api ones JSON for Throne.
+// Body limits: /auth bodies are a password or two, /api ones JSON for RebConnect.
 const (
 	maxAuthBody  = 4 << 10
 	maxSmallBody = 1 << 20
@@ -34,7 +34,7 @@ const (
 
 type gatewayInfo struct {
 	Version      string  `json:"version"`
-	Throne       string  `json:"throne"`
+	RebConnect       string  `json:"rebconnect"`
 	TLS          bool    `json:"tls"`
 	Fingerprint  *string `json:"fingerprint"`
 	PasswordFile bool    `json:"password_file"`
@@ -50,7 +50,7 @@ func (s *Server) state(sess *session) authState {
 	if sess == nil {
 		return authState{}
 	}
-	g := &gatewayInfo{Version: s.cfg.Version, Throne: s.cfg.ThroneAddr, TLS: s.tls != nil,
+	g := &gatewayInfo{Version: s.cfg.Version, RebConnect: s.cfg.RebConnectAddr, TLS: s.tls != nil,
 		PasswordFile: s.cfg.PasswordFile != ""}
 	if s.fingerprint != "" {
 		g.Fingerprint = &s.fingerprint
@@ -64,7 +64,7 @@ func (s *Server) state(sess *session) authState {
 func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET")
-		writeError(w, http.StatusMethodNotAllowed, throne.CodeMethodNotAllowed, "Use GET")
+		writeError(w, http.StatusMethodNotAllowed, rebconnect.CodeMethodNotAllowed, "Use GET")
 		return
 	}
 	writeJSON(w, http.StatusOK, s.state(s.authorized(r, false)))
@@ -74,7 +74,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", "POST")
-		writeError(w, http.StatusMethodNotAllowed, throne.CodeMethodNotAllowed, "Use POST")
+		writeError(w, http.StatusMethodNotAllowed, rebconnect.CodeMethodNotAllowed, "Use POST")
 		return
 	}
 	if !s.originOK(r) {
@@ -172,7 +172,7 @@ func (s *Server) handlePassword(w http.ResponseWriter, r *http.Request, sess *se
 		return
 	}
 	if err := CheckPassword(body.New); err != nil {
-		writeError(w, http.StatusBadRequest, throne.CodeBadRequest, upperFirst(err.Error()))
+		writeError(w, http.StatusBadRequest, rebconnect.CodeBadRequest, upperFirst(err.Error()))
 		return
 	}
 	ok, wait, err := s.checkPassword(r.Context(), clientKey(r.RemoteAddr), body.Current)
@@ -189,7 +189,7 @@ func (s *Server) handlePassword(w http.ResponseWriter, r *http.Request, sess *se
 		return
 	}
 	if err := s.password.set(s.cfg.StateDir, body.New); err != nil {
-		writeError(w, http.StatusInternalServerError, throne.CodeInternal, "Could not save the password: "+err.Error())
+		writeError(w, http.StatusInternalServerError, rebconnect.CodeInternal, "Could not save the password: "+err.Error())
 		return
 	}
 	n := s.sessions.dropExcept(sess)
@@ -198,7 +198,7 @@ func (s *Server) handlePassword(w http.ResponseWriter, r *http.Request, sess *se
 }
 
 // watchPassword drops every session when the password file changes, such as through
-// thronectl web passwd.
+// rebctl web passwd.
 func (s *Server) watchPassword() {
 	t := time.NewTicker(s.t.passwordCheck)
 	defer t.Stop()

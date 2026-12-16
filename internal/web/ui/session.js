@@ -59,7 +59,7 @@ function endSession() {
 }
 
 export function dismissAdminNotice() {
-  storageSet('throne.adminNoticeDismissed', '1');
+  storageSet('rebconnect.adminNoticeDismissed', '1');
   setState({ adminNoticeDismissed: true });
 }
 
@@ -171,13 +171,13 @@ function connectEvents(s) {
           for (const t of d.changes || []) pending.add(t);
           if (!flushTimer) flushTimer = later(s, flush, 300);
         },
-        throne(d) {
-          const was = getState().throne.reachable;
+        rebconnect(d) {
+          const was = getState().rebconnect.reachable;
           if (d.reachable) {
-            setState({ throne: { reachable: true, code: '', message: '' } });
+            setState({ rebconnect: { reachable: true, code: '', message: '' } });
             if (!was) probeAdmin(s);
           } else {
-            setState({ throne: { reachable: false, code: d.code || 'throne_unreachable', message: d.message || '' } });
+            setState({ rebconnect: { reachable: false, code: d.code || 'rebconnect_unreachable', message: d.message || '' } });
           }
         },
       },
@@ -211,7 +211,7 @@ function pollRates(s) {
     if (document.visibilityState === 'visible') {
       const st = getState();
       let sample = { t: Date.now(), pu: 0, pd: 0, du: 0, dd: 0 };
-      if (st.status && st.status.state === 'running' && st.throne.reachable && !st.unavailable && !st.restartWait) {
+      if (st.status && st.status.state === 'running' && st.rebconnect.reachable && !st.unavailable && !st.restartWait) {
         try {
           const r = await api.get('api/v1/stats/live', undefined, { quiet: true });
           const proxy = r.proxy || {};
@@ -264,7 +264,7 @@ function markUnavailable(err) {
   later(s, check, 2000);
 }
 
-// Shows the restart overlay until Throne has gone away and answers again. upGraceMs: how long Throne
+// Shows the restart overlay until RebConnect has gone away and answers again. upGraceMs: how long RebConnect
 // may keep answering before the wait ends anyway (a restart too quick to notice).
 export function waitForRestart(title, { upGraceMs = 20000 } = {}) {
   const s = session;
@@ -284,7 +284,7 @@ export function waitForRestart(title, { upGraceMs = 20000 } = {}) {
         setState({ restartWait: null, unavailable: null, status: st, statusError: null });
         emitTopics(ALL_TOPICS);
         probeAdmin(s);
-        toast('Throne is back.', { kind: 'success' });
+        toast('RebConnect is back.', { kind: 'success' });
         return;
       }
     } catch (e) {

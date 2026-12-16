@@ -12,7 +12,7 @@ import (
 	"time"
 	"unicode"
 
-	throne "github.com/throneproj/Throne-api"
+	rebconnect "github.com/ppouria/rebconnect-api"
 )
 
 // show prints the response body with --json, or else what human writes.
@@ -25,7 +25,7 @@ func (c *cli) show(human func(w io.Writer)) error {
 	return tw.Flush()
 }
 
-// writeJSON prints a response body as Throne sent it, indented.
+// writeJSON prints a response body as RebConnect sent it, indented.
 func writeJSON(w io.Writer, raw json.RawMessage) error {
 	if len(raw) == 0 {
 		raw = json.RawMessage("null")
@@ -40,7 +40,7 @@ func writeJSON(w io.Writer, raw json.RawMessage) error {
 	return err
 }
 
-func writeStatus(w io.Writer, st *throne.Status) {
+func writeStatus(w io.Writer, st *rebconnect.Status) {
 	profile := "none"
 	if st.Profile != nil {
 		profile = fmt.Sprintf("%d %s (%s)", st.Profile.ID, st.Profile.Name, st.Profile.Type)
@@ -97,7 +97,7 @@ func writeStatus(w io.Writer, st *throne.Status) {
 	}
 }
 
-func writeGroups(w io.Writer, groups []throne.Group) {
+func writeGroups(w io.Writer, groups []rebconnect.Group) {
 	if len(groups) == 0 {
 		fmt.Fprintln(w, "No groups.")
 		return
@@ -123,7 +123,7 @@ func writeGroups(w io.Writer, groups []throne.Group) {
 	}
 }
 
-func writeProfiles(w io.Writer, profiles []throne.Profile) {
+func writeProfiles(w io.Writer, profiles []rebconnect.Profile) {
 	if len(profiles) == 0 {
 		fmt.Fprintln(w, "No profiles.")
 		return
@@ -140,7 +140,7 @@ func writeProfiles(w io.Writer, profiles []throne.Profile) {
 	}
 }
 
-func writeRoutes(w io.Writer, routes []throne.Route) {
+func writeRoutes(w io.Writer, routes []rebconnect.Route) {
 	if len(routes) == 0 {
 		fmt.Fprintln(w, "No routing profiles.")
 		return
@@ -162,7 +162,7 @@ func writeRoutes(w io.Writer, routes []throne.Route) {
 	}
 }
 
-func writeJob(w io.Writer, j *throne.Job) {
+func writeJob(w io.Writer, j *rebconnect.Job) {
 	fmt.Fprintf(w, "Job:\t%d\n", j.ID)
 	fmt.Fprintf(w, "Kind:\t%s\n", clean(string(j.Kind)))
 	fmt.Fprintf(w, "State:\t%s\n", clean(j.State))
@@ -171,8 +171,8 @@ func writeJob(w io.Writer, j *throne.Job) {
 	if j.FinishedAt != 0 {
 		fmt.Fprintf(w, "Finished:\t%s\n", when(j.FinishedAt))
 	}
-	if j.State == throne.JobRunning {
-		fmt.Fprintf(w, "\nThe test is still running; see it with: thronectl job %d\n", j.ID)
+	if j.State == rebconnect.JobRunning {
+		fmt.Fprintf(w, "\nThe test is still running; see it with: rebctl job %d\n", j.ID)
 	}
 	if len(j.Results) > 0 {
 		fmt.Fprintln(w)
@@ -180,7 +180,7 @@ func writeJob(w io.Writer, j *throne.Job) {
 	}
 }
 
-func writeJobs(w io.Writer, jobs []throne.Job) {
+func writeJobs(w io.Writer, jobs []rebconnect.Job) {
 	if len(jobs) == 0 {
 		fmt.Fprintln(w, "No tests.")
 		return
@@ -192,19 +192,19 @@ func writeJobs(w io.Writer, jobs []throne.Job) {
 	}
 }
 
-func writeLive(w io.Writer, live *throne.LiveStats) {
+func writeLive(w io.Writer, live *rebconnect.LiveStats) {
 	fmt.Fprintln(w, "\tUP\tDOWN")
 	fmt.Fprintf(w, "Proxy\t%s/s\t%s/s\n", size(live.Proxy.Up), size(live.Proxy.Down))
 	fmt.Fprintf(w, "Direct\t%s/s\t%s/s\n", size(live.Direct.Up), size(live.Direct.Down))
 }
 
-func writeTraffic(w io.Writer, t *throne.TrafficStats) {
+func writeTraffic(w io.Writer, t *rebconnect.TrafficStats) {
 	fmt.Fprintf(w, "By %s, %s to %s\n", clean(t.By), when(t.From), when(t.To))
 	if len(t.Items) == 0 {
 		fmt.Fprintln(w, "No traffic.")
 		return
 	}
-	byProfile := t.By != throne.TrafficByApp
+	byProfile := t.By != rebconnect.TrafficByApp
 	if byProfile {
 		fmt.Fprint(w, "ID\t")
 	}
@@ -221,9 +221,9 @@ func writeTraffic(w io.Writer, t *throne.TrafficStats) {
 	}
 }
 
-func writeImport(w io.Writer, r *throne.ImportResult) {
-	if r.State == throne.StateQueued {
-		fmt.Fprintf(w, "The import into group %d is still running in Throne; see it with: thronectl profiles --group %d\n",
+func writeImport(w io.Writer, r *rebconnect.ImportResult) {
+	if r.State == rebconnect.StateQueued {
+		fmt.Fprintf(w, "The import into group %d is still running in RebConnect; see it with: rebctl profiles --group %d\n",
 			r.Group, r.Group)
 		return
 	}
@@ -249,17 +249,17 @@ func writeImport(w io.Writer, r *throne.ImportResult) {
 
 // writeAdded shows a group that AddGroup added; updating says whether it was asked to
 // download its subscription.
-func writeAdded(w io.Writer, r *throne.GroupResult, updating bool) {
+func writeAdded(w io.Writer, r *rebconnect.GroupResult, updating bool) {
 	fmt.Fprintf(w, "Added group %d %s.\n", r.Group.ID, clean(r.Group.Name))
 	switch {
 	case r.Update != nil:
 		fmt.Fprintf(w, "Update: %s\n", updateText(r.Update))
 	case updating && r.Group.Subscription:
-		fmt.Fprintln(w, "The first update is still running in Throne; see it with: thronectl groups")
+		fmt.Fprintln(w, "The first update is still running in RebConnect; see it with: rebctl groups")
 	}
 }
 
-func writeUpdates(w io.Writer, r *throne.UpdateGroupsResult) {
+func writeUpdates(w io.Writer, r *rebconnect.UpdateGroupsResult) {
 	if len(r.Results) == 0 && len(r.Queued) == 0 {
 		fmt.Fprintln(w, "No subscription groups to update.")
 		return
@@ -275,11 +275,11 @@ func writeUpdates(w io.Writer, r *throne.UpdateGroupsResult) {
 		for i, id := range r.Queued {
 			ids[i] = strconv.Itoa(id)
 		}
-		fmt.Fprintf(w, "Still updating in Throne: %s; see them with: thronectl groups\n", strings.Join(ids, ", "))
+		fmt.Fprintf(w, "Still updating in RebConnect: %s; see them with: rebctl groups\n", strings.Join(ids, ", "))
 	}
 }
 
-func updateText(u *throne.UpdateResult) string {
+func updateText(u *rebconnect.UpdateResult) string {
 	if !u.OK {
 		return "failed: " + dash(u.Error)
 	}
@@ -287,9 +287,9 @@ func updateText(u *throne.UpdateResult) string {
 }
 
 // writeDeletion shows the outcome of a delete; what is the group or the profiles.
-func writeDeletion(w io.Writer, d *throne.Deletion, what string) {
-	if d.State == throne.StateStopping {
-		fmt.Fprintf(w, "Throne is stopping the running profile; it deletes %s after that.\n", what)
+func writeDeletion(w io.Writer, d *rebconnect.Deletion, what string) {
+	if d.State == rebconnect.StateStopping {
+		fmt.Fprintf(w, "RebConnect is stopping the running profile; it deletes %s after that.\n", what)
 		return
 	}
 	fmt.Fprintf(w, "Deleted %s.\n", what)
@@ -307,14 +307,14 @@ func writeSettings(w io.Writer, settings map[string]any, keys []string) {
 	}
 }
 
-func writeSettingsChange(w io.Writer, ch *throne.SettingsChange) {
+func writeSettingsChange(w io.Writer, ch *rebconnect.SettingsChange) {
 	if len(ch.Changed) == 0 {
 		fmt.Fprintln(w, "Nothing changed.")
 	} else {
 		writeSettings(w, ch.Settings, ch.Changed)
 	}
 	if ch.RestartNeeded {
-		fmt.Fprintln(w, "\nRestart the running profile to apply the changes: thronectl connect last --restart")
+		fmt.Fprintln(w, "\nRestart the running profile to apply the changes: rebctl connect last --restart")
 	}
 }
 
@@ -333,7 +333,7 @@ func settingText(v any) string {
 	return string(b)
 }
 
-func writeBackup(w io.Writer, file string, b *throne.BackupInfo) {
+func writeBackup(w io.Writer, file string, b *rebconnect.BackupInfo) {
 	fmt.Fprintf(w, "File:\t%s\n", clean(file))
 	fmt.Fprintf(w, "Size:\t%s\n", size(b.Size))
 	fmt.Fprintf(w, "SHA-256:\t%s\n", clean(b.SHA256))
@@ -342,28 +342,28 @@ func writeBackup(w io.Writer, file string, b *throne.BackupInfo) {
 }
 
 // writeArchive describes an uploaded archive and what a restore of parts does.
-func writeArchive(w io.Writer, file string, a *throne.Archive, parts []string) {
+func writeArchive(w io.Writer, file string, a *rebconnect.Archive, parts []string) {
 	fmt.Fprintf(w, "Archive:\t%s\n", clean(file))
 	fmt.Fprintf(w, "Created:\t%s on %s\n", dash(a.CreatedAt), dash(a.Platform))
 	fmt.Fprintf(w, "Holds:\t%s\n", list(a.Parts, "-"))
 	fmt.Fprintf(w, "Restores:\t%s\n", list(parts, "-"))
-	fmt.Fprintln(w, "\nThrone replaces these parts of its data with the archive's, then restarts.")
+	fmt.Fprintln(w, "\nRebConnect replaces these parts of its data with the archive's, then restarts.")
 }
 
-func writeRestore(w io.Writer, r *throne.RestoreResult) {
+func writeRestore(w io.Writer, r *rebconnect.RestoreResult) {
 	if !r.Restarting {
-		fmt.Fprintln(w, "Throne is still restoring; it restarts when done.")
+		fmt.Fprintln(w, "RebConnect is still restoring; it restarts when done.")
 		return
 	}
-	fmt.Fprintf(w, "Restored %s. Throne restarts now.\n", list(r.Restored, "nothing"))
+	fmt.Fprintf(w, "Restored %s. RebConnect restarts now.\n", list(r.Restored, "nothing"))
 	if r.SkippedRules > 0 {
 		fmt.Fprintf(w, "%d routing rules of the archive could not be read and were left out.\n", r.SkippedRules)
 	}
 }
 
-func writeRuleSets(w io.Writer, r *throne.RuleSetUpdate) {
-	if r.State == throne.StateUpdating {
-		fmt.Fprintln(w, "The update is still running in Throne.")
+func writeRuleSets(w io.Writer, r *rebconnect.RuleSetUpdate) {
+	if r.State == rebconnect.StateUpdating {
+		fmt.Fprintln(w, "The update is still running in RebConnect.")
 		return
 	}
 	fmt.Fprintf(w, "Updated %d rule-sets.\n", r.Updated)
@@ -376,7 +376,7 @@ func writeRuleSets(w io.Writer, r *throne.RuleSetUpdate) {
 	}
 }
 
-func writeGeoAssets(w io.Writer, files []throne.GeoAsset) {
+func writeGeoAssets(w io.Writer, files []rebconnect.GeoAsset) {
 	if len(files) == 0 {
 		fmt.Fprintln(w, "No geo files.")
 		return
@@ -391,9 +391,9 @@ func writeGeoAssets(w io.Writer, files []throne.GeoAsset) {
 	}
 }
 
-func writeGeoUpdate(w io.Writer, u *throne.GeoUpdate) {
-	if u.State == throne.StateDownloading {
-		fmt.Fprintln(w, "The downloads are still running in Throne; see them with: thronectl geo")
+func writeGeoUpdate(w io.Writer, u *rebconnect.GeoUpdate) {
+	if u.State == rebconnect.StateDownloading {
+		fmt.Fprintln(w, "The downloads are still running in RebConnect; see them with: rebctl geo")
 		return
 	}
 	fmt.Fprintln(w, "NAME\tRESULT")
@@ -409,7 +409,7 @@ func writeGeoUpdate(w io.Writer, u *throne.GeoUpdate) {
 	}
 }
 
-// latency shows a latency result as Throne does.
+// latency shows a latency result as RebConnect does.
 func latency(ms int) string {
 	switch {
 	case ms > 0:
@@ -433,7 +433,7 @@ func speed(bps int64) string {
 	return "failed"
 }
 
-// size shows a byte count in binary units, as Throne does.
+// size shows a byte count in binary units, as RebConnect does.
 func size(n int64) string {
 	if n < 1024 {
 		return fmt.Sprintf("%d B", n)
@@ -495,7 +495,7 @@ func clean(s string) string {
 }
 
 // killSwitchText adds the failure code to a failed kill switch.
-func killSwitchText(st *throne.Status) string {
+func killSwitchText(st *rebconnect.Status) string {
 	if st.KillSwitchError != nil {
 		return st.KillSwitch + " (" + *st.KillSwitchError + ")"
 	}

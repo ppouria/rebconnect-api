@@ -42,9 +42,9 @@ export function LoginView() {
     <form class="login-card" onSubmit=${submit}>
       <div class="login-brand">
         <img src="icon.svg" alt="" width="44" height="44" />
-        <h1>Throne</h1>
+        <h1>RebConnect</h1>
       </div>
-      <input type="text" name="username" autocomplete="username" value="throne" hidden readOnly />
+      <input type="text" name="username" autocomplete="username" value="rebconnect" hidden readOnly />
       <div class="field">
         <label for="login-password">Password</label>
         <input id="login-password" ref=${input} class="input" type="password" name="password"
@@ -55,7 +55,7 @@ export function LoginView() {
       <button class="btn primary block" type="submit" disabled=${busy || wait > 0 || !password}>
         ${busy ? 'Signing in…' : 'Sign in'}
       </button>
-      <p class="muted small"><code>thronectl web</code> printed the password when it first started. Change it with <code>thronectl web passwd</code>.</p>
+      <p class="muted small"><code>rebctl web</code> printed the password when it first started. Change it with <code>rebctl web passwd</code>.</p>
     </form>
   </main>`;
 }

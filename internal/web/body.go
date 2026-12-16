@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"time"
 
-	throne "github.com/throneproj/Throne-api"
+	rebconnect "github.com/ppouria/rebconnect-api"
 )
 
 // readBody reads a small request body of at most limit bytes within bodyRead, or writes
@@ -35,11 +35,11 @@ func writeBodyError(w http.ResponseWriter, r *http.Request, err error, limit int
 	var tooLarge *http.MaxBytesError
 	switch {
 	case errors.As(err, &tooLarge):
-		writeError(w, http.StatusRequestEntityTooLarge, throne.CodeTooLarge, "The body is larger than "+sizeText(limit))
+		writeError(w, http.StatusRequestEntityTooLarge, rebconnect.CodeTooLarge, "The body is larger than "+sizeText(limit))
 	case errors.Is(err, os.ErrDeadlineExceeded):
 		writeError(w, http.StatusRequestTimeout, "request_timeout", "The body did not arrive in time")
 	default:
-		writeError(w, http.StatusBadRequest, throne.CodeBadRequest, "The body could not be read")
+		writeError(w, http.StatusBadRequest, rebconnect.CodeBadRequest, "The body could not be read")
 	}
 }
 
@@ -57,7 +57,7 @@ func (s *Server) readJSON(w http.ResponseWriter, r *http.Request, limit int64, v
 		return false
 	}
 	if json.Unmarshal(b, v) != nil {
-		writeError(w, http.StatusBadRequest, throne.CodeBadRequest, "The body is not the expected JSON object")
+		writeError(w, http.StatusBadRequest, rebconnect.CodeBadRequest, "The body is not the expected JSON object")
 		return false
 	}
 	return true
@@ -70,7 +70,7 @@ func (s *Server) readOptionalJSON(w http.ResponseWriter, r *http.Request, limit 
 		return false
 	}
 	if len(bytes.TrimSpace(b)) > 0 && json.Unmarshal(b, v) != nil {
-		writeError(w, http.StatusBadRequest, throne.CodeBadRequest, "The body is not the expected JSON object")
+		writeError(w, http.StatusBadRequest, rebconnect.CodeBadRequest, "The body is not the expected JSON object")
 		return false
 	}
 	return true

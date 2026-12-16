@@ -1,4 +1,4 @@
-package fakethrone
+package fakerebconnect
 
 import (
 	"context"
@@ -6,12 +6,12 @@ import (
 	"slices"
 	"time"
 
-	throne "github.com/throneproj/Throne-api"
+	rebconnect "github.com/ppouria/rebconnect-api"
 )
 
 const warpTerms = "https://www.cloudflare.com/application/terms/"
 
-var warpModes = []string{throne.WarpWireGuard, throne.WarpAmnezia, throne.WarpMASQUE}
+var warpModes = []string{rebconnect.WarpWireGuard, rebconnect.WarpAmnezia, rebconnect.WarpMASQUE}
 
 type warpState struct {
 	enabled, termsAccepted bool
@@ -29,20 +29,20 @@ type warpDevice struct {
 
 func (w *warpState) configured(mode string) bool {
 	switch mode {
-	case throne.WarpMASQUE:
+	case rebconnect.WarpMASQUE:
 		return w.masque != nil
-	case throne.WarpAmnezia:
+	case rebconnect.WarpAmnezia:
 		return w.wireguard != nil && w.amneziaPackets
 	}
 	return w.wireguard != nil
 }
 
-func (s *Server) warpView() throne.Warp {
+func (s *Server) warpView() rebconnect.Warp {
 	w := &s.warp
-	v := throne.Warp{Enabled: w.enabled, Mode: w.mode, Configured: w.configured(w.mode), Addresses: []string{},
+	v := rebconnect.Warp{Enabled: w.enabled, Mode: w.mode, Configured: w.configured(w.mode), Addresses: []string{},
 		TermsAccepted: w.termsAccepted, TermsURL: warpTerms, Registering: w.registering != nil}
 	d := w.wireguard
-	if w.mode == throne.WarpMASQUE {
+	if w.mode == rebconnect.WarpMASQUE {
 		d = w.masque
 	}
 	if d != nil {
@@ -88,9 +88,9 @@ func (s *Server) putWarp(_ context.Context, r *request) *response {
 		s.warp.enabled, s.warp.mode = enabled, mode
 		s.logf("[WARP] %s, mode %s", map[bool]string{true: "Enabled", false: "Disabled"}[enabled], mode)
 		s.restartNeeded = s.restartNeeded || (enabled || wasEnabled) && s.state == "running"
-		s.bump(throne.TopicStatus, throne.TopicSettings)
+		s.bump(rebconnect.TopicStatus, rebconnect.TopicSettings)
 	}
-	return ok(throne.WarpChange{Warp: s.warpView(), RestartNeeded: s.restartNeeded})
+	return ok(rebconnect.WarpChange{Warp: s.warpView(), RestartNeeded: s.restartNeeded})
 }
 
 func (s *Server) registerWarp(ctx context.Context, r *request) *response {
@@ -118,7 +118,7 @@ func (s *Server) registerWarp(ctx context.Context, r *request) *response {
 	}
 	if !s.warp.termsAccepted {
 		s.warp.termsAccepted = true
-		s.bump(throne.TopicSettings)
+		s.bump(rebconnect.TopicSettings)
 	}
 	o := newOp()
 	s.warp.registering = o
@@ -133,17 +133,17 @@ func (s *Server) registerWarp(ctx context.Context, r *request) *response {
 		v6 := fmt.Sprintf("2606:4700:110:%x:%x:%x:%x:%x/128", s.rnd.IntN(0x10000), s.rnd.IntN(0x10000),
 			s.rnd.IntN(0x10000), s.rnd.IntN(0x10000), s.rnd.IntN(0x10000))
 		switch mode {
-		case throne.WarpMASQUE:
+		case rebconnect.WarpMASQUE:
 			s.warp.masque = &warpDevice{endpoint: "162.159.198.1:443", addresses: []string{"172.16.0.2/32", v6}}
 		default:
 			s.warp.wireguard = &warpDevice{endpoint: "engage.cloudflareclient.com:2408", addresses: []string{"172.16.0.2/32", v6}}
-			s.warp.amneziaPackets = s.warp.amneziaPackets || mode == throne.WarpAmnezia
+			s.warp.amneziaPackets = s.warp.amneziaPackets || mode == rebconnect.WarpAmnezia
 		}
 		s.warp.mode = mode
 		s.restartNeeded = s.restartNeeded || s.warp.enabled && s.state == "running"
 		s.logf("[WARP] Registered a device for the %s mode", mode)
-		s.bump(throne.TopicStatus, throne.TopicSettings)
-		o.end(ok(throne.WarpChange{Warp: s.warpView(), RestartNeeded: s.restartNeeded}))
+		s.bump(rebconnect.TopicStatus, rebconnect.TopicSettings)
+		o.end(ok(rebconnect.WarpChange{Warp: s.warpView(), RestartNeeded: s.restartNeeded}))
 	})
 	if !s.await(ctx, o, 90*time.Second) {
 		if ctx.Err() != nil {

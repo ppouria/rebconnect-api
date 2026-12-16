@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"time"
 
-	throne "github.com/throneproj/Throne-api"
+	rebconnect "github.com/ppouria/rebconnect-api"
 )
 
 const (
@@ -22,7 +22,7 @@ const (
 	uploadIdle = time.Minute
 )
 
-// handleBackup has Throne build an archive, takes it into a temporary file, and sends it
+// handleBackup has RebConnect build an archive, takes it into a temporary file, and sends it
 // once it is complete and checked, so that a failure never looks like a short download.
 func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request, _ *session) {
 	var body struct {
@@ -33,26 +33,26 @@ func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request, _ *session
 	}
 	f, err := os.CreateTemp(s.cfg.StateDir, tempBackup+"*")
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, throne.CodeInternal, "Could not create a temporary file: "+err.Error())
+		writeError(w, http.StatusInternalServerError, rebconnect.CodeInternal, "Could not create a temporary file: "+err.Error())
 		return
 	}
 	defer removeTemp(f)
 	if !s.acquire(r.Context(), true) {
 		return
 	}
-	info, err := s.throne.Backup(r.Context(), f, body.Parts)
+	info, err := s.rebconnect.Backup(r.Context(), f, body.Parts)
 	s.release(true)
 	if err != nil {
 		if r.Context().Err() == nil {
-			s.writeThroneError(w, err)
+			s.writeRebConnectError(w, err)
 		}
 		return
 	}
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		writeError(w, http.StatusInternalServerError, throne.CodeInternal, "Could not read the archive: "+err.Error())
+		writeError(w, http.StatusInternalServerError, rebconnect.CodeInternal, "Could not read the archive: "+err.Error())
 		return
 	}
-	name := "throne-backup-" + s.now().Format("20060102-150405") + ".thrbackup"
+	name := "rebconnect-backup-" + s.now().Format("20060102-150405") + ".thrbackup"
 	h := w.Header()
 	h.Set("Content-Type", "application/octet-stream")
 	h.Set("Content-Disposition", `attachment; filename="`+name+`"`)
@@ -61,18 +61,18 @@ func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request, _ *session
 	io.CopyN(w, f, info.Size)
 }
 
-// handleRestore takes an archive into a temporary file and uploads it to Throne.
+// handleRestore takes an archive into a temporary file and uploads it to RebConnect.
 func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request, _ *session) {
 	select {
 	case s.restore <- struct{}{}:
 		defer func() { <-s.restore }()
 	default:
-		writeError(w, http.StatusConflict, throne.CodeBusy, "Another archive is being uploaded")
+		writeError(w, http.StatusConflict, rebconnect.CodeBusy, "Another archive is being uploaded")
 		return
 	}
 	f, err := os.CreateTemp(s.cfg.StateDir, tempRestore+"*")
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, throne.CodeInternal, "Could not create a temporary file: "+err.Error())
+		writeError(w, http.StatusInternalServerError, rebconnect.CodeInternal, "Could not create a temporary file: "+err.Error())
 		return
 	}
 	defer removeTemp(f)
@@ -82,27 +82,27 @@ func (s *Server) handleRestore(w http.ResponseWriter, r *http.Request, _ *sessio
 	rc.SetReadDeadline(time.Time{})
 	switch {
 	case errors.Is(err, errWrite):
-		writeError(w, http.StatusInternalServerError, throne.CodeInternal, "Could not store the archive: "+err.Error())
+		writeError(w, http.StatusInternalServerError, rebconnect.CodeInternal, "Could not store the archive: "+err.Error())
 		return
 	case err != nil:
 		writeBodyError(w, r, err, maxRestore)
 		return
 	case n == 0:
-		writeError(w, http.StatusBadRequest, throne.CodeBadRequest, "The archive is empty")
+		writeError(w, http.StatusBadRequest, rebconnect.CodeBadRequest, "The archive is empty")
 		return
 	}
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		writeError(w, http.StatusInternalServerError, throne.CodeInternal, "Could not read the archive: "+err.Error())
+		writeError(w, http.StatusInternalServerError, rebconnect.CodeInternal, "Could not read the archive: "+err.Error())
 		return
 	}
 	if !s.acquire(r.Context(), true) {
 		return
 	}
-	up, err := s.throne.UploadRestore(r.Context(), f)
+	up, err := s.rebconnect.UploadRestore(r.Context(), f)
 	s.release(true)
 	if err != nil {
 		if r.Context().Err() == nil {
-			s.writeThroneError(w, err)
+			s.writeRebConnectError(w, err)
 		}
 		return
 	}

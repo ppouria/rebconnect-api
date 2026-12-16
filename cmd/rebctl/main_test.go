@@ -19,8 +19,8 @@ import (
 	"testing"
 	"time"
 
-	throne "github.com/throneproj/Throne-api"
-	"github.com/throneproj/Throne-api/internal/testserver"
+	rebconnect "github.com/ppouria/rebconnect-api"
+	"github.com/ppouria/rebconnect-api/internal/testserver"
 )
 
 // Keys from spec/vectors/v1.json.
@@ -35,8 +35,8 @@ const profilesJSON = `{"profiles":[
 	{"id":1,"group":0,"name":"NL\u001b[2J","type":"trojan","address":"nl.example.com:443","latency_ms":-1},
 	{"id":2,"group":0,"name":"FI","type":"vmess","address":"fi.example.com:443","latency_ms":-2}]}`
 
-// fakeThrone answers like Throne, keeping a little state.
-type fakeThrone struct {
+// fakeRebConnect answers like RebConnect, keeping a little state.
+type fakeRebConnect struct {
 	mu     sync.Mutex
 	state  string
 	tun    bool
@@ -45,7 +45,7 @@ type fakeThrone struct {
 }
 
 // on makes the fake answer requests to "METHOD path" with h, which runs with f locked.
-func (f *fakeThrone) on(route string, h func(r *testserver.Request) *testserver.Response) {
+func (f *fakeRebConnect) on(route string, h func(r *testserver.Request) *testserver.Response) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.routes == nil {
@@ -54,7 +54,7 @@ func (f *fakeThrone) on(route string, h func(r *testserver.Request) *testserver.
 	f.routes[route] = h
 }
 
-func (f *fakeThrone) handle(_ context.Context, r *testserver.Request) *testserver.Response {
+func (f *fakeRebConnect) handle(_ context.Context, r *testserver.Request) *testserver.Response {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.reqs = append(f.reqs, r)
@@ -92,17 +92,17 @@ func (f *fakeThrone) handle(_ context.Context, r *testserver.Request) *testserve
 	return testserver.OK(st)
 }
 
-func (f *fakeThrone) requests() []*testserver.Request {
+func (f *fakeRebConnect) requests() []*testserver.Request {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]*testserver.Request(nil), f.reqs...)
 }
 
-func startFake(t *testing.T) (*fakeThrone, map[string]string) {
+func startFake(t *testing.T) (*fakeRebConnect, map[string]string) {
 	t.Helper()
-	f := &fakeThrone{state: "idle"}
+	f := &fakeRebConnect{state: "idle"}
 	srv := testserver.Start(t, testserver.Config{Key: testKey, Handler: f.handle})
-	return f, map[string]string{"THRONE_ADDR": srv.Addr, "THRONE_KEY": testKey}
+	return f, map[string]string{"REBCONNECT_ADDR": srv.Addr, "REBCONNECT_KEY": testKey}
 }
 
 func runCLI(t *testing.T, env map[string]string, args ...string) (code int, stdout, stderr string) {
@@ -110,21 +110,21 @@ func runCLI(t *testing.T, env map[string]string, args ...string) (code int, stdo
 	return runInput(t, env, "", args...)
 }
 
-// runInput runs thronectl with input on its standard input.
+// runInput runs rebctl with input on its standard input.
 func runInput(t *testing.T, env map[string]string, input string, args ...string) (code int, stdout, stderr string) {
 	t.Helper()
 	var out, errOut bytes.Buffer
 	code = run(args, strings.NewReader(input), &out, &errOut, func(k string) string { return env[k] })
 	for _, key := range []string{testKey, otherKey} {
 		if strings.Contains(out.String(), key) || strings.Contains(errOut.String(), key) {
-			t.Fatalf("thronectl %v printed a key", args)
+			t.Fatalf("rebctl %v printed a key", args)
 		}
 	}
 	return code, out.String(), errOut.String()
 }
 
 func TestUsageErrors(t *testing.T) {
-	env := map[string]string{"THRONE_ADDR": "127.0.0.1:1", "THRONE_KEY": testKey}
+	env := map[string]string{"REBCONNECT_ADDR": "127.0.0.1:1", "REBCONNECT_KEY": testKey}
 	for _, args := range [][]string{
 		{},
 		{"nope"},
@@ -207,7 +207,7 @@ func TestUsageErrors(t *testing.T) {
 	} {
 		code, stdout, stderr := runCLI(t, env, args...)
 		if code != 2 || stderr == "" || stdout != "" {
-			t.Errorf("thronectl %q: exit %d, stdout %q, stderr %q", args, code, stdout, stderr)
+			t.Errorf("rebctl %q: exit %d, stdout %q, stderr %q", args, code, stdout, stderr)
 		}
 	}
 }
@@ -216,7 +216,7 @@ func TestHelpAndVersion(t *testing.T) {
 	if code, stdout, _ := runCLI(t, nil, "help"); code != 0 || !strings.Contains(stdout, "connect") {
 		t.Errorf("help: exit %d, %q", code, stdout)
 	}
-	if code, stdout, _ := runCLI(t, nil, "help", "test"); code != 0 || !strings.Contains(stdout, "Usage: thronectl test") {
+	if code, stdout, _ := runCLI(t, nil, "help", "test"); code != 0 || !strings.Contains(stdout, "Usage: rebctl test") {
 		t.Errorf("help test: exit %d, %q", code, stdout)
 	}
 	if code, _, stderr := runCLI(t, nil, "connect", "-h"); code != 0 || !strings.Contains(stderr, "-max-age") {
@@ -224,32 +224,32 @@ func TestHelpAndVersion(t *testing.T) {
 	}
 	defer func(v string) { version = v }(version)
 	version = "v1.2.3"
-	if code, stdout, _ := runCLI(t, nil, "version"); code != 0 || stdout != "thronectl v1.2.3\n" {
+	if code, stdout, _ := runCLI(t, nil, "version"); code != 0 || stdout != "rebctl v1.2.3\n" {
 		t.Errorf("version: exit %d, %q", code, stdout)
 	}
 }
 
 func TestKeySources(t *testing.T) {
 	f, env := startFake(t)
-	if code, _, stderr := runCLI(t, map[string]string{"THRONE_ADDR": env["THRONE_ADDR"]}, "status"); code != 2 ||
-		!strings.Contains(stderr, "THRONE_KEY") {
+	if code, _, stderr := runCLI(t, map[string]string{"REBCONNECT_ADDR": env["REBCONNECT_ADDR"]}, "status"); code != 2 ||
+		!strings.Contains(stderr, "REBCONNECT_KEY") {
 		t.Errorf("no key: exit %d, %q", code, stderr)
 	}
-	if code, _, stderr := runCLI(t, map[string]string{"THRONE_KEY": "abc"}, "status"); code != 2 || stderr == "" {
-		t.Errorf("invalid THRONE_KEY: exit %d, %q", code, stderr)
+	if code, _, stderr := runCLI(t, map[string]string{"REBCONNECT_KEY": "abc"}, "status"); code != 2 || stderr == "" {
+		t.Errorf("invalid REBCONNECT_KEY: exit %d, %q", code, stderr)
 	}
 
 	keyFile := filepath.Join(t.TempDir(), "key")
 	if err := os.WriteFile(keyFile, []byte(testKey+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	fileEnv := map[string]string{"THRONE_ADDR": env["THRONE_ADDR"], "THRONE_KEY_FILE": keyFile}
+	fileEnv := map[string]string{"REBCONNECT_ADDR": env["REBCONNECT_ADDR"], "REBCONNECT_KEY_FILE": keyFile}
 	if code, _, stderr := runCLI(t, fileEnv, "status"); code != 0 {
-		t.Errorf("THRONE_KEY_FILE: exit %d, %q", code, stderr)
+		t.Errorf("REBCONNECT_KEY_FILE: exit %d, %q", code, stderr)
 	}
-	flagEnv := map[string]string{"THRONE_ADDR": env["THRONE_ADDR"], "THRONE_KEY": otherKey}
+	flagEnv := map[string]string{"REBCONNECT_ADDR": env["REBCONNECT_ADDR"], "REBCONNECT_KEY": otherKey}
 	if code, _, stderr := runCLI(t, flagEnv, "status", "--key-file", keyFile); code != 0 {
-		t.Errorf("--key-file over THRONE_KEY: exit %d, %q", code, stderr)
+		t.Errorf("--key-file over REBCONNECT_KEY: exit %d, %q", code, stderr)
 	}
 	if n := len(f.requests()); n != 2 {
 		t.Errorf("%d requests, want 2", n)
@@ -291,7 +291,7 @@ func TestStatusTunCapability(t *testing.T) {
 
 func TestStatusTunConflict(t *testing.T) {
 	f, env := startFake(t)
-	const reason = "A background Throne (PID 4242) owns Tun on this computer; stop it or use thronectl."
+	const reason = "A background RebConnect (PID 4242) owns Tun on this computer; stop it or use rebctl."
 	for _, conflict := range []string{`"` + reason + `"`, "null", ""} {
 		field := ""
 		if conflict != "" {
@@ -409,7 +409,7 @@ func TestErrors(t *testing.T) {
 	if code, _, stderr := runCLI(t, env, "route", "2"); code != 1 || stderr != "error: busy: Another profile is starting...\n" {
 		t.Errorf("API error: exit %d, %q", code, stderr)
 	}
-	wrong := map[string]string{"THRONE_ADDR": env["THRONE_ADDR"], "THRONE_KEY": otherKey}
+	wrong := map[string]string{"REBCONNECT_ADDR": env["REBCONNECT_ADDR"], "REBCONNECT_KEY": otherKey}
 	if code, _, stderr := runCLI(t, wrong, "status"); code != 3 || !strings.Contains(stderr, "key is probably wrong") {
 		t.Errorf("wrong key: exit %d, %q", code, stderr)
 	}
@@ -417,9 +417,9 @@ func TestErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	closed := map[string]string{"THRONE_ADDR": ln.Addr().String(), "THRONE_KEY": testKey}
+	closed := map[string]string{"REBCONNECT_ADDR": ln.Addr().String(), "REBCONNECT_KEY": testKey}
 	ln.Close()
-	if code, _, stderr := runCLI(t, closed, "status"); code != 3 || !strings.Contains(stderr, "Is Throne running") {
+	if code, _, stderr := runCLI(t, closed, "status"); code != 3 || !strings.Contains(stderr, "Is RebConnect running") {
 		t.Errorf("nothing listening: exit %d, %q", code, stderr)
 	}
 }
@@ -445,7 +445,7 @@ func TestCall(t *testing.T) {
 }
 
 // last returns the last request the fake received.
-func (f *fakeThrone) last(t *testing.T) *testserver.Request {
+func (f *fakeRebConnect) last(t *testing.T) *testserver.Request {
 	t.Helper()
 	reqs := f.requests()
 	if len(reqs) == 0 {
@@ -467,7 +467,7 @@ func ok(body string) func(*testserver.Request) *testserver.Response {
 	return func(*testserver.Request) *testserver.Response { return testserver.OK(json.RawMessage(body)) }
 }
 
-// asTerminal makes thronectl take its standard input for a terminal until the test ends.
+// asTerminal makes rebctl take its standard input for a terminal until the test ends.
 func asTerminal(t *testing.T) {
 	old := isTerminal
 	isTerminal = func(io.Reader) bool { return true }
@@ -576,7 +576,7 @@ func TestSub(t *testing.T) {
 			map[string]any{"name": "broken", "url": "http://sub.example.com:8080/x"}},
 		{[]string{"sub", "update", "5"}, 0, "1 added, 2 updated, 3 removed, 4 kept", nil},
 		{[]string{"sub", "update", "--all"}, 1, "failed: HTTP 503", nil},
-		{[]string{"sub", "update", "--all", "--no-wait"}, 0, "Still updating in Throne: 5, 6", map[string]any{"wait": false}},
+		{[]string{"sub", "update", "--all", "--no-wait"}, 0, "Still updating in RebConnect: 5, 6", map[string]any{"wait": false}},
 	}
 	for _, s := range steps {
 		code, stdout, stderr := runCLI(t, env, append(s.args, "--timeout", "0")...)
@@ -635,7 +635,7 @@ func TestGroupAndProfile(t *testing.T) {
 		{[]string{"group", "add", "Mine"}, "POST", "/v1/groups", "Added group 7 Mine.\n", map[string]any{"name": "Mine"}},
 		{[]string{"group", "rm", "0"}, "DELETE", "/v1/groups/0", "Deleted group 0.\n", nil},
 		{[]string{"group", "rm", "3", "--no-wait"}, "DELETE", "/v1/groups/3",
-			"Throne is stopping the running profile; it deletes group 3 after that.\n", map[string]any{"wait": false}},
+			"RebConnect is stopping the running profile; it deletes group 3 after that.\n", map[string]any{"wait": false}},
 		{[]string{"profile", "rm", "1", "2,0"}, "DELETE", "/v1/profiles", "Deleted 3 profiles.\n",
 			map[string]any{"profiles": []any{1.0, 2.0, 0.0}}},
 		{[]string{"profile", "rm", "--group", "0", "--name", "DE"}, "DELETE", "/v1/profiles", "Deleted 4 profiles.\n",
@@ -696,7 +696,7 @@ func TestSettings(t *testing.T) {
 	if r.Method != "PUT" || !reflect.DeepEqual(r.Fields(), wantBody) || !strings.Contains(string(r.Body), `"tun_mtu":1400`) {
 		t.Errorf("settings set sent %s %s", r.Method, r.Body)
 	}
-	for _, want := range []string{"log_level  debug\n", "tun_mtu    1400\n", "thronectl connect last --restart"} {
+	for _, want := range []string{"log_level  debug\n", "tun_mtu    1400\n", "rebctl connect last --restart"} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("settings set output lacks %q:\n%s", want, stdout)
 		}
@@ -707,11 +707,11 @@ func TestSettings(t *testing.T) {
 	}
 }
 
-// fakeArchive passes for a backup archive as far as thronectl looks.
+// fakeArchive passes for a backup archive as far as rebctl looks.
 var fakeArchive = append([]byte("THRN\x01\x00\x00\x00"), bytes.Repeat([]byte("groups and profiles "), 50)...)
 
 // serveBackup makes f serve archive as backup 1 with this SHA-256.
-func serveBackup(f *fakeThrone, archive []byte, sha string) {
+func serveBackup(f *fakeRebConnect, archive []byte, sha string) {
 	var parts []any
 	f.on("POST /v1/backups", func(r *testserver.Request) *testserver.Response {
 		parts, _ = r.Fields()["parts"].([]any)
@@ -767,7 +767,7 @@ func TestBackupCreate(t *testing.T) {
 	if code != 0 || json.Unmarshal([]byte(stdout), &info) != nil || info["sha256"] != sha || info["size"] != float64(len(fakeArchive)) {
 		t.Errorf("backup create --json: exit %d, %q", code, stdout)
 	}
-	if named, _ := filepath.Glob(filepath.Join(dir, "throne-backup-*.thrbackup")); len(named) != 1 {
+	if named, _ := filepath.Glob(filepath.Join(dir, "rebconnect-backup-*.thrbackup")); len(named) != 1 {
 		t.Errorf("default file names %v", named)
 	}
 
@@ -780,16 +780,16 @@ func TestBackupCreate(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, e := range entries {
-		if name := e.Name(); name != "b.thrbackup" && !strings.HasPrefix(name, "throne-backup-") {
+		if name := e.Name(); name != "b.thrbackup" && !strings.HasPrefix(name, "rebconnect-backup-") {
 			t.Errorf("left behind: %s", name)
 		}
 	}
 }
 
 // serveRestore makes f take uploads of fakeArchive, which has these parts, as upload 2.
-// With late, Throne's wait ends while it checks the archive; refuse, unless "", is why the
+// With late, RebConnect's wait ends while it checks the archive; refuse, unless "", is why the
 // check refuses the archive.
-func serveRestore(f *fakeThrone, parts []string, late bool, refuse string) {
+func serveRestore(f *fakeRebConnect, parts []string, late bool, refuse string) {
 	var size int
 	var received []byte
 	status := func() map[string]any {
@@ -854,7 +854,7 @@ func TestBackupRestore(t *testing.T) {
 	discarded := append(slices.Clone(uploaded), "DELETE /v1/restores/2")
 
 	code, stdout, stderr, reqs := restore("", "--yes")
-	if code != 0 || stdout != "Restored profiles, routes. Throne restarts now.\n"+
+	if code != 0 || stdout != "Restored profiles, routes. RebConnect restarts now.\n"+
 		"2 routing rules of the archive could not be read and were left out.\n" {
 		t.Fatalf("restore --yes: exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
@@ -874,7 +874,7 @@ func TestBackupRestore(t *testing.T) {
 		t.Errorf("missing part: exit %d, %q, requests %v", code, stderr, routesOf(reqs))
 	}
 
-	// Throne's wait ends during the check: thronectl follows the upload until it is checked.
+	// RebConnect's wait ends during the check: rebctl follows the upload until it is checked.
 	checked := append(slices.Clone(uploaded), "GET /v1/restores/2")
 	serveRestore(f, parts, true, "")
 	code, stdout, stderr, reqs = restore("", "--yes")
@@ -882,7 +882,7 @@ func TestBackupRestore(t *testing.T) {
 		!reflect.DeepEqual(routesOf(reqs), append(slices.Clone(checked), "POST /v1/restores/2/apply")) {
 		t.Errorf("checked after the wait: exit %d, %q, %q, requests %v", code, stdout, stderr, routesOf(reqs))
 	}
-	refusal := "The archive holds nothing Throne can restore"
+	refusal := "The archive holds nothing RebConnect can restore"
 	serveRestore(f, parts, true, refusal)
 	code, _, stderr, reqs = restore("", "--yes")
 	if code != 1 || stderr != "error: invalid_archive: "+refusal+"\n" ||
@@ -917,7 +917,7 @@ func TestBackupRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := len(f.requests())
-	if code, _, stderr := runCLI(t, env, "backup", "restore", other, "--yes"); code != 3 || !strings.Contains(stderr, "not a Throne backup") {
+	if code, _, stderr := runCLI(t, env, "backup", "restore", other, "--yes"); code != 3 || !strings.Contains(stderr, "not a RebConnect backup") {
 		t.Errorf("not an archive: exit %d, %q", code, stderr)
 	}
 	if n := len(f.requests()) - before; n != 0 {
@@ -938,7 +938,7 @@ func TestRuleSets(t *testing.T) {
 		{testserver.OK(json.RawMessage(`{"updated":2,"failures":[{"tag":"geosite-x","error":"HTTP 404"}]}`)), nil, 1,
 			"Updated 2 rule-sets.\n\nTAG        ERROR\ngeosite-x  HTTP 404\n", nil},
 		{testserver.Accepted(map[string]any{"state": "updating"}), []string{"--no-wait"}, 0,
-			"The update is still running in Throne.\n", map[string]any{"wait": false}},
+			"The update is still running in RebConnect.\n", map[string]any{"wait": false}},
 	}
 	for _, s := range steps {
 		f.on("POST /v1/rule-sets/update", func(*testserver.Request) *testserver.Response { return s.resp })
@@ -994,10 +994,10 @@ func TestRestartAndShutdown(t *testing.T) {
 	f.on("POST /v1/shutdown", func(*testserver.Request) *testserver.Response {
 		return testserver.Accepted(map[string]any{"stopping": true})
 	})
-	if code, stdout, _ := runCLI(t, env, "restart"); code != 0 || stdout != "Throne is restarting; it starts the running profile again.\n" {
+	if code, stdout, _ := runCLI(t, env, "restart"); code != 0 || stdout != "RebConnect is restarting; it starts the running profile again.\n" {
 		t.Errorf("restart: exit %d, %q", code, stdout)
 	}
-	if code, stdout, _ := runCLI(t, env, "shutdown", "--yes"); code != 0 || stdout != "Throne is exiting.\n" ||
+	if code, stdout, _ := runCLI(t, env, "shutdown", "--yes"); code != 0 || stdout != "RebConnect is exiting.\n" ||
 		f.last(t).Path != "/v1/shutdown" {
 		t.Errorf("shutdown --yes: exit %d, %q", code, stdout)
 	}
@@ -1007,7 +1007,7 @@ func TestRestartAndShutdown(t *testing.T) {
 
 	asTerminal(t)
 	before := len(f.requests())
-	if code, _, stderr := runInput(t, env, "\n", "shutdown"); code != 1 || !strings.Contains(stderr, "Shut Throne down? [y/N]") {
+	if code, _, stderr := runInput(t, env, "\n", "shutdown"); code != 1 || !strings.Contains(stderr, "Shut RebConnect down? [y/N]") {
 		t.Errorf("declined shutdown: exit %d, %q", code, stderr)
 	}
 	if n := len(f.requests()) - before; n != 0 {
@@ -1020,7 +1020,7 @@ func TestRestartAndShutdown(t *testing.T) {
 
 func TestKeygen(t *testing.T) {
 	code, stdout, _ := runCLI(t, nil, "keygen")
-	if _, err := throne.ParseKey(stdout); code != 0 || err != nil || len(stdout) != 44 {
+	if _, err := rebconnect.ParseKey(stdout); code != 0 || err != nil || len(stdout) != 44 {
 		t.Fatalf("keygen: exit %d, %q, %v", code, stdout, err)
 	}
 	if _, again, _ := runCLI(t, nil, "keygen"); again == stdout {
@@ -1031,7 +1031,7 @@ func TestKeygen(t *testing.T) {
 	if code, stdout, stderr := runCLI(t, nil, "keygen", "-o", file); code != 0 || stdout != "Wrote a new key to "+file+".\n" {
 		t.Fatalf("keygen -o: exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
-	if _, err := throne.ReadKeyFile(file); err != nil {
+	if _, err := rebconnect.ReadKeyFile(file); err != nil {
 		t.Fatal(err)
 	}
 	if fi, err := os.Stat(file); runtime.GOOS != "windows" && (err != nil || fi.Mode().Perm() != 0o600) {
@@ -1072,15 +1072,15 @@ func TestLogs(t *testing.T) {
 	}
 
 	code, stdout, _ = runCLI(t, env, "--json", "logs", "-n", "5")
-	var got []throne.LogLine
+	var got []rebconnect.LogLine
 	for line := range strings.Lines(stdout) {
-		var l throne.LogLine
+		var l rebconnect.LogLine
 		if err := json.Unmarshal([]byte(line), &l); err != nil {
 			t.Fatalf("--json logs: line %q: %v", line, err)
 		}
 		got = append(got, l)
 	}
-	want := []throne.LogLine{{Seq: 2, Time: 1760000002, Text: "\x1b[36mINFO\x1b[0m [Core] started <ok>"}, {Seq: 3, Time: 1760000003, Text: "tab\there\x07"}}
+	want := []rebconnect.LogLine{{Seq: 2, Time: 1760000002, Text: "\x1b[36mINFO\x1b[0m [Core] started <ok>"}, {Seq: 3, Time: 1760000003, Text: "tab\there\x07"}}
 	if code != 0 || !reflect.DeepEqual(got, want) || !strings.Contains(stdout, "<ok>") {
 		t.Errorf("--json logs: exit %d, %q", code, stdout)
 	}
@@ -1122,7 +1122,7 @@ func TestLogsFollow(t *testing.T) {
 		{map[string]string{"limit": "2"}, func() *testserver.Response { return logPage("a", 2, 0, 1, "one", "two") }},
 		{follow("a", 2), func() *testserver.Response { return logPage("a", 9, 5, 8, "eight", "nine") }},
 		{follow("a", 9), func() *testserver.Response { return nil }},
-		{follow("a", 9), func() *testserver.Response { return testserver.Error(503, "starting", "Throne is starting") }},
+		{follow("a", 9), func() *testserver.Response { return testserver.Error(503, "starting", "RebConnect is starting") }},
 		{follow("a", 9), func() *testserver.Response { return logPage("b", 2, 0, 1, "b one", "b two") }},
 		{follow("b", 2), func() *testserver.Response { return logPage("b", 3, 1, 3, "b three") }},
 		{follow("b", 3), func() *testserver.Response { cancel(); return logPage("b", 3, 0, 4) }},
@@ -1144,8 +1144,8 @@ func TestLogsFollow(t *testing.T) {
 		t.Fatalf("logs -f: exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
 	lines := strings.Split(strings.TrimSuffix(stderr, "\n"), "\n")
-	if len(lines) != 4 || lines[0] != "thronectl: 5 lines were dropped" || !strings.HasSuffix(lines[1], "; trying again every 10ms") ||
-		lines[2] != "thronectl: Throne restarted" || lines[3] != "thronectl: 1 line was dropped" {
+	if len(lines) != 4 || lines[0] != "rebctl: 5 lines were dropped" || !strings.HasSuffix(lines[1], "; trying again every 10ms") ||
+		lines[2] != "rebctl: RebConnect restarted" || lines[3] != "rebctl: 1 line was dropped" {
 		t.Errorf("logs -f: stderr %q", stderr)
 	}
 	if reqs := f.requests(); len(reqs) < len(steps) {

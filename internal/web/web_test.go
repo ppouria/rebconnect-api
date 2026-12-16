@@ -22,8 +22,8 @@ import (
 	"testing/fstest"
 	"time"
 
-	throne "github.com/throneproj/Throne-api"
-	"github.com/throneproj/Throne-api/internal/testserver"
+	rebconnect "github.com/ppouria/rebconnect-api"
+	"github.com/ppouria/rebconnect-api/internal/testserver"
 )
 
 // Keys from spec/vectors/v1.json.
@@ -47,20 +47,20 @@ var fastTiming = timing{
 	recentOK:      10 * time.Minute,
 }
 
-// fakeThrone answers requests by "METHOD path", and records them.
-type fakeThrone struct {
+// fakeRebConnect answers requests by "METHOD path", and records them.
+type fakeRebConnect struct {
 	mu     sync.Mutex
 	routes map[string]func(r *testserver.Request) *testserver.Response
 	reqs   []*testserver.Request
 }
 
-func (f *fakeThrone) on(route string, h func(r *testserver.Request) *testserver.Response) {
+func (f *fakeRebConnect) on(route string, h func(r *testserver.Request) *testserver.Response) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.routes[route] = h
 }
 
-func (f *fakeThrone) handle(_ context.Context, r *testserver.Request) *testserver.Response {
+func (f *fakeRebConnect) handle(_ context.Context, r *testserver.Request) *testserver.Response {
 	f.mu.Lock()
 	f.reqs = append(f.reqs, r)
 	h := f.routes[r.Method+" "+r.Path]
@@ -71,7 +71,7 @@ func (f *fakeThrone) handle(_ context.Context, r *testserver.Request) *testserve
 	return h(r)
 }
 
-func (f *fakeThrone) last() *testserver.Request {
+func (f *fakeRebConnect) last() *testserver.Request {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if len(f.reqs) == 0 {
@@ -89,8 +89,8 @@ type gateway struct {
 	t        *testing.T
 	s        *Server
 	ts       *httptest.Server
-	fake     *fakeThrone
-	throne   *testserver.Server
+	fake     *fakeRebConnect
+	rebconnect   *testserver.Server
 	password string
 	clock    *clock
 }
@@ -113,16 +113,16 @@ func (c *clock) add(d time.Duration) {
 	c.t = c.t.Add(d)
 }
 
-// newGateway starts a fake Throne and a gateway for it; edit adjusts the Config.
+// newGateway starts a fake RebConnect and a gateway for it; edit adjusts the Config.
 func newGateway(t *testing.T, edit func(*Config)) *gateway {
 	t.Helper()
-	f := &fakeThrone{routes: map[string]func(*testserver.Request) *testserver.Response{}}
+	f := &fakeRebConnect{routes: map[string]func(*testserver.Request) *testserver.Response{}}
 	srv := testserver.Start(t, testserver.Config{Key: testKey, Handler: f.handle})
-	key, err := throne.ParseKey(testKey)
+	key, err := rebconnect.ParseKey(testKey)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := Config{Throne: throne.New(srv.Addr, key), ThroneAddr: srv.Addr, Version: "v9.9.9", Listen: "127.0.0.1:0",
+	cfg := Config{RebConnect: rebconnect.New(srv.Addr, key), RebConnectAddr: srv.Addr, Version: "v9.9.9", Listen: "127.0.0.1:0",
 		StateDir: t.TempDir(), Logf: func(format string, args ...any) { t.Logf("gateway: "+format, args...) }}
 	if edit != nil {
 		edit(&cfg)
@@ -130,7 +130,7 @@ func newGateway(t *testing.T, edit func(*Config)) *gateway {
 	return startGateway(t, cfg, f, srv)
 }
 
-func startGateway(t *testing.T, cfg Config, f *fakeThrone, srv *testserver.Server) *gateway {
+func startGateway(t *testing.T, cfg Config, f *fakeRebConnect, srv *testserver.Server) *gateway {
 	t.Helper()
 	s, err := New(cfg)
 	if err != nil {
@@ -140,7 +140,7 @@ func startGateway(t *testing.T, cfg Config, f *fakeThrone, srv *testserver.Serve
 	c := &clock{t: time.Unix(1760000000, 0)}
 	s.now = c.now
 	s.assets = fstest.MapFS{
-		"index.html":       {Data: []byte("<!doctype html><title>Throne</title>")},
+		"index.html":       {Data: []byte("<!doctype html><title>RebConnect</title>")},
 		"app.js":           {Data: []byte("export {}")},
 		"style.css":        {Data: []byte("body{}")},
 		"icon.svg":         {Data: []byte("<svg/>")},
@@ -150,7 +150,7 @@ func startGateway(t *testing.T, cfg Config, f *fakeThrone, srv *testserver.Serve
 	ts := httptest.NewServer(s.Handler())
 	t.Cleanup(ts.Close)
 	t.Cleanup(s.Close)
-	return &gateway{t: t, s: s, ts: ts, fake: f, throne: srv, password: s.created, clock: c}
+	return &gateway{t: t, s: s, ts: ts, fake: f, rebconnect: srv, password: s.created, clock: c}
 }
 
 // browser is a client with its own cookies and CSRF token.
@@ -240,7 +240,7 @@ func TestLoginAndState(t *testing.T) {
 		t.Fatalf("login: %d %s", resp.StatusCode, body)
 	}
 	cookie := resp.Header.Get("Set-Cookie")
-	for _, want := range []string{"throne_web=", "Path=/", "HttpOnly", "SameSite=Strict", "Max-Age=604800"} {
+	for _, want := range []string{"rebconnect_web=", "Path=/", "HttpOnly", "SameSite=Strict", "Max-Age=604800"} {
 		if !strings.Contains(cookie, want) {
 			t.Errorf("cookie %q lacks %s", cookie, want)
 		}
@@ -250,7 +250,7 @@ func TestLoginAndState(t *testing.T) {
 	}
 	var st map[string]any
 	json.Unmarshal(body, &st)
-	want := map[string]any{"version": "v9.9.9", "throne": g.throne.Addr, "tls": false, "fingerprint": nil, "password_file": false}
+	want := map[string]any{"version": "v9.9.9", "rebconnect": g.rebconnect.Addr, "tls": false, "fingerprint": nil, "password_file": false}
 	if st["authenticated"] != true || len(st["csrf"].(string)) != 43 || !reflect.DeepEqual(st["gateway"], want) {
 		t.Errorf("login body %s", body)
 	}
@@ -485,13 +485,13 @@ func TestHostCheck(t *testing.T) {
 		{"127.0.0.1:9096", nil, "evil.example:9096", false},
 		{"127.0.0.1:9096", nil, "192.168.1.5:9096", false},
 		{"127.0.0.1:9096", nil, "", false},
-		{"127.0.0.1:9096", []string{"throne.lan"}, "throne.lan:9096", true},
+		{"127.0.0.1:9096", []string{"rebconnect.lan"}, "rebconnect.lan:9096", true},
 		{":9096", nil, "anything.example", true},
-		{":9096", []string{"Throne.LAN"}, "throne.lan", true},
-		{":9096", []string{"throne.lan"}, "evil.example", false},
-		{":9096", []string{"throne.lan"}, "192.168.1.5:9096", true},
-		{":9096", []string{"throne.lan"}, "[fd00::1]:9096", true},
-		{":9096", []string{"throne.lan"}, "localhost:9096", true},
+		{":9096", []string{"RebConnect.LAN"}, "rebconnect.lan", true},
+		{":9096", []string{"rebconnect.lan"}, "evil.example", false},
+		{":9096", []string{"rebconnect.lan"}, "192.168.1.5:9096", true},
+		{":9096", []string{"rebconnect.lan"}, "[fd00::1]:9096", true},
+		{":9096", []string{"rebconnect.lan"}, "localhost:9096", true},
 	}
 	for _, c := range cases {
 		loopback, _ := loopbackListen(c.listen)
@@ -578,11 +578,11 @@ func TestProxy(t *testing.T) {
 	}
 	resp, body = b.do("PUT", "/api/v1/routes/active", `{"id":1}`, nil)
 	if resp.StatusCode != 409 || string(body) != `{"error":{"code":"busy","message":"Another profile is starting"}}` {
-		t.Errorf("Throne error: %d %s", resp.StatusCode, body)
+		t.Errorf("RebConnect error: %d %s", resp.StatusCode, body)
 	}
 	resp, body = b.do("GET", "/api/v1/nothing/here", "", nil)
 	if resp.StatusCode != 404 || errorCode(body) != "not_found" {
-		t.Errorf("unknown Throne path: %d %s", resp.StatusCode, body)
+		t.Errorf("unknown RebConnect path: %d %s", resp.StatusCode, body)
 	}
 
 	for _, path := range []string{"/api/v1/../v1/status", "/api/v1/profiles%2F1", "/api/v1/caf%C3%A9", "/api/v1/a//b",
@@ -602,32 +602,32 @@ func TestProxy(t *testing.T) {
 		t.Errorf("large body: %d %s", resp.StatusCode, body)
 	}
 
-	g.throne.Close()
+	g.rebconnect.Close()
 	resp, body = b.do("GET", "/api/v1/status", "", nil)
-	if resp.StatusCode != 502 || errorCode(body) != "throne_unreachable" || !strings.Contains(string(body), g.throne.Addr) {
-		t.Errorf("Throne down: %d %s", resp.StatusCode, body)
+	if resp.StatusCode != 502 || errorCode(body) != "rebconnect_unreachable" || !strings.Contains(string(body), g.rebconnect.Addr) {
+		t.Errorf("RebConnect down: %d %s", resp.StatusCode, body)
 	}
 }
 
 func TestProxyRejected(t *testing.T) {
 	g := newGateway(t, func(c *Config) {
-		key, _ := throne.ParseKey(otherKey)
-		c.Throne = throne.New(c.ThroneAddr, key)
+		key, _ := rebconnect.ParseKey(otherKey)
+		c.RebConnect = rebconnect.New(c.RebConnectAddr, key)
 	})
 	b := g.login()
-	if resp, body := b.do("GET", "/api/v1/status", "", nil); resp.StatusCode != 502 || errorCode(body) != "throne_rejected" {
+	if resp, body := b.do("GET", "/api/v1/status", "", nil); resp.StatusCode != 502 || errorCode(body) != "rebconnect_rejected" {
 		t.Errorf("wrong key: %d %s", resp.StatusCode, body)
 	}
 }
 
 func TestClassifyTimeout(t *testing.T) {
-	s := &Server{cfg: Config{ThroneAddr: "127.0.0.1:9095"}}
+	s := &Server{cfg: Config{RebConnectAddr: "127.0.0.1:9095"}}
 	status, code, _ := s.classify(context.DeadlineExceeded)
-	if status != 504 || code != "throne_timeout" {
+	if status != 504 || code != "rebconnect_timeout" {
 		t.Errorf("timeout: %d %s", status, code)
 	}
-	status, code, _ = s.classify(errorString("throne: connect to 127.0.0.1:9095: no answer within 5s: " + context.DeadlineExceeded.Error()))
-	if status != 502 || code != "throne_unreachable" {
+	status, code, _ = s.classify(errorString("rebconnect: connect to 127.0.0.1:9095: no answer within 5s: " + context.DeadlineExceeded.Error()))
+	if status != 502 || code != "rebconnect_unreachable" {
 		t.Errorf("connect timeout: %d %s", status, code)
 	}
 }
@@ -692,7 +692,7 @@ func TestBackup(t *testing.T) {
 	}
 	h := resp.Header
 	if h.Get("Content-Type") != "application/octet-stream" || h.Get("Content-Length") != strconv.Itoa(len(archive)) ||
-		h.Get("Content-Disposition") != `attachment; filename="throne-backup-`+g.clock.now().Format("20060102-150405")+`.thrbackup"` {
+		h.Get("Content-Disposition") != `attachment; filename="rebconnect-backup-`+g.clock.now().Format("20060102-150405")+`.thrbackup"` {
 		t.Errorf("backup headers %v", h)
 	}
 	if !reflect.DeepEqual(parts, []any{"profiles"}) {
@@ -744,7 +744,7 @@ func TestRestore(t *testing.T) {
 		t.Fatalf("restore: %d %s", resp.StatusCode, body)
 	}
 	if !bytes.Equal(received, archive) {
-		t.Errorf("Throne received %d bytes", len(received))
+		t.Errorf("RebConnect received %d bytes", len(received))
 	}
 	if resp, body := b.do("POST", "/api/restore", "", nil); resp.StatusCode != 400 || errorCode(body) != "bad_request" {
 		t.Errorf("empty archive: %d %s", resp.StatusCode, body)
@@ -829,7 +829,7 @@ func TestPasswordFile(t *testing.T) {
 
 	empty := filepath.Join(t.TempDir(), "empty")
 	os.WriteFile(empty, []byte("\n"), 0o600)
-	_, err := New(Config{Throne: g.s.throne, Listen: "127.0.0.1:0", StateDir: t.TempDir(), PasswordFile: empty})
+	_, err := New(Config{RebConnect: g.s.rebconnect, Listen: "127.0.0.1:0", StateDir: t.TempDir(), PasswordFile: empty})
 	if _, ok := err.(*ConfigError); !ok || !strings.Contains(err.Error(), "empty") {
 		t.Errorf("empty password file: %v", err)
 	}

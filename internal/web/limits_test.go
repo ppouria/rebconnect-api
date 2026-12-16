@@ -16,13 +16,13 @@ import (
 	"testing"
 	"time"
 
-	throne "github.com/throneproj/Throne-api"
+	rebconnect "github.com/ppouria/rebconnect-api"
 )
 
 // serveReal runs a gateway on a real listener; edit adjusts it before it serves.
-func serveReal(t *testing.T, th Throne, edit func(s *Server)) (*Server, string) {
+func serveReal(t *testing.T, th RebConnect, edit func(s *Server)) (*Server, string) {
 	t.Helper()
-	s, err := New(Config{Throne: th, ThroneAddr: "127.0.0.1:9095", Listen: "127.0.0.1:0", StateDir: t.TempDir()})
+	s, err := New(Config{RebConnect: th, RebConnectAddr: "127.0.0.1:9095", Listen: "127.0.0.1:0", StateDir: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestBodyLimits(t *testing.T) {
 	}
 }
 
-// TestBodyDeadlineCleared checks that a call to Throne may outlast the body deadline: a
+// TestBodyDeadlineCleared checks that a call to RebConnect may outlast the body deadline: a
 // deadline left on the connection would cancel the request.
 func TestBodyDeadlineCleared(t *testing.T) {
 	f := newScripted()
@@ -96,7 +96,7 @@ func TestBodyDeadlineCleared(t *testing.T) {
 	go func() {
 		c := next(t, f.sends)
 		time.Sleep(400 * time.Millisecond)
-		c.answer(&throne.Response{Status: 200, Body: json.RawMessage(`{"state":"running"}`)}, nil)
+		c.answer(&rebconnect.Response{Status: 200, Body: json.RawMessage(`{"state":"running"}`)}, nil)
 	}()
 	req, _ := http.NewRequest("PUT", "http://"+addr+"/api/v1/connection", strings.NewReader(`{"select":"last"}`))
 	req.Header.Set("X-CSRF-Token", sess.csrf)
@@ -108,7 +108,7 @@ func TestBodyDeadlineCleared(t *testing.T) {
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
 	if resp.StatusCode != 200 || string(body) != `{"state":"running"}` {
-		t.Errorf("slow Throne call: %d %s", resp.StatusCode, body)
+		t.Errorf("slow RebConnect call: %d %s", resp.StatusCode, body)
 	}
 }
 
@@ -285,24 +285,24 @@ func async(b *browser, method, path string) chan int {
 	return done
 }
 
-func TestThroneCallLimit(t *testing.T) {
+func TestRebConnectCallLimit(t *testing.T) {
 	f := newScripted()
-	g := newGateway(t, func(c *Config) { c.Throne = f })
+	g := newGateway(t, func(c *Config) { c.RebConnect = f })
 	b := g.login()
 	var results []chan int
 	for range 6 {
 		results = append(results, async(b, "GET", "/api/v1/status"))
 	}
-	var calls []*call[string, *throne.Response]
+	var calls []*call[string, *rebconnect.Response]
 	for range 4 {
 		calls = append(calls, next(t, f.sends))
 	}
 	select {
 	case c := <-f.sends:
-		t.Fatalf("a fifth call to Throne: %s", c.q)
+		t.Fatalf("a fifth call to RebConnect: %s", c.q)
 	case <-time.After(100 * time.Millisecond):
 	}
-	ok := &throne.Response{Status: 200, Body: json.RawMessage(`{}`)}
+	ok := &rebconnect.Response{Status: 200, Body: json.RawMessage(`{}`)}
 	calls[0].answer(ok, nil)
 	calls = append(calls[1:], next(t, f.sends))
 	calls[0].answer(ok, nil)
@@ -320,21 +320,21 @@ func TestThroneCallLimit(t *testing.T) {
 	}
 }
 
-func TestThroneChangeLimit(t *testing.T) {
+func TestRebConnectChangeLimit(t *testing.T) {
 	f := newScripted()
-	g := newGateway(t, func(c *Config) { c.Throne = f })
+	g := newGateway(t, func(c *Config) { c.RebConnect = f })
 	b := g.login()
 	var results []chan int
 	for range 4 {
 		results = append(results, async(b, "PUT", "/api/v1/modes"))
 	}
-	var calls []*call[string, *throne.Response]
+	var calls []*call[string, *rebconnect.Response]
 	for range 3 {
 		calls = append(calls, next(t, f.sends))
 	}
 	select {
 	case c := <-f.sends:
-		t.Fatalf("a fourth change to Throne: %s", c.q)
+		t.Fatalf("a fourth change to RebConnect: %s", c.q)
 	case <-time.After(100 * time.Millisecond):
 	}
 	results = append(results, async(b, "GET", "/api/v1/status"))
@@ -343,7 +343,7 @@ func TestThroneChangeLimit(t *testing.T) {
 		t.Fatalf("the GET waits behind changes: %s", c.q)
 	}
 	calls = append(calls, c)
-	ok := &throne.Response{Status: 200, Body: json.RawMessage(`{}`)}
+	ok := &rebconnect.Response{Status: 200, Body: json.RawMessage(`{}`)}
 	for _, c := range calls {
 		c.answer(ok, nil)
 	}
@@ -419,7 +419,7 @@ func TestAnonymousLimit(t *testing.T) {
 
 func TestRejectedAfterAnswers(t *testing.T) {
 	f := newScripted()
-	g := newGateway(t, func(c *Config) { c.Throne = f })
+	g := newGateway(t, func(c *Config) { c.RebConnect = f })
 	b := g.login()
 	try := func(err error) (int, string) {
 		req, _ := http.NewRequest("GET", g.ts.URL+"/api/v1/status", nil)
@@ -439,7 +439,7 @@ func TestRejectedAfterAnswers(t *testing.T) {
 		if err != nil {
 			c.answer(nil, err)
 		} else {
-			c.answer(&throne.Response{Status: 200, Body: json.RawMessage(`{}`)}, nil)
+			c.answer(&rebconnect.Response{Status: 200, Body: json.RawMessage(`{}`)}, nil)
 		}
 		<-done
 		if resp == nil {
@@ -447,21 +447,21 @@ func TestRejectedAfterAnswers(t *testing.T) {
 		}
 		return resp.StatusCode, string(body)
 	}
-	if code, body := try(throne.ErrRejected); code != 502 || errorCode([]byte(body)) != "throne_rejected" {
+	if code, body := try(rebconnect.ErrRejected); code != 502 || errorCode([]byte(body)) != "rebconnect_rejected" {
 		t.Errorf("rejected first: %d %s", code, body)
 	}
 	try(nil)
-	code, body := try(throne.ErrRejected)
-	if code != 502 || errorCode([]byte(body)) != "throne_unreachable" || !strings.Contains(body, "may be restarting") {
+	code, body := try(rebconnect.ErrRejected)
+	if code != 502 || errorCode([]byte(body)) != "rebconnect_unreachable" || !strings.Contains(body, "may be restarting") {
 		t.Errorf("rejected after an answer: %d %s", code, body)
 	}
-	try(&throne.APIError{Status: 409, Code: "busy"})
+	try(&rebconnect.APIError{Status: 409, Code: "busy"})
 	g.clock.add(9 * time.Minute)
-	if code, body := try(throne.ErrRejected); errorCode([]byte(body)) != "throne_unreachable" {
+	if code, body := try(rebconnect.ErrRejected); errorCode([]byte(body)) != "rebconnect_unreachable" {
 		t.Errorf("rejected 9 minutes after an API error: %d %s", code, body)
 	}
 	g.clock.add(11 * time.Minute)
-	if code, body := try(throne.ErrRejected); errorCode([]byte(body)) != "throne_rejected" {
+	if code, body := try(rebconnect.ErrRejected); errorCode([]byte(body)) != "rebconnect_rejected" {
 		t.Errorf("rejected long after the last answer: %d %s", code, body)
 	}
 }

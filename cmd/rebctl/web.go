@@ -15,12 +15,12 @@ import (
 	"syscall"
 	"unicode"
 
-	throne "github.com/throneproj/Throne-api"
-	"github.com/throneproj/Throne-api/internal/web"
+	rebconnect "github.com/ppouria/rebconnect-api"
+	"github.com/ppouria/rebconnect-api/internal/web"
 	"golang.org/x/term"
 )
 
-// webContext returns the context that ends thronectl web: on SIGINT or SIGTERM.
+// webContext returns the context that ends rebctl web: on SIGINT or SIGTERM.
 var webContext = func() (context.Context, context.CancelFunc) {
 	return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 }
@@ -42,18 +42,18 @@ type webFlags struct {
 func cmdWeb(c *cli, fs *flag.FlagSet, args []string) error {
 	var f webFlags
 	fs.StringVar(&f.listen, "listen", "", "listen on `ADDR`: PORT, IP:PORT, [IPv6]:PORT, or *:PORT for every address "+
-		"(default 127.0.0.1:9096; $THRONE_WEB_LISTEN)")
+		"(default 127.0.0.1:9096; $REBCONNECT_WEB_LISTEN)")
 	fs.StringVar(&f.stateDir, "state-dir", "", "keep the password hash and the TLS certificate in `DIR` (default "+
-		"$STATE_DIRECTORY, else thronectl/web in the user configuration directory; $THRONE_WEB_STATE_DIR)")
+		"$STATE_DIRECTORY, else rebctl/web in the user configuration directory; $REBCONNECT_WEB_STATE_DIR)")
 	fs.StringVar(&f.tls, "tls", "", "serve HTTPS: `MODE` auto, on or off; auto is on unless the listen address is a "+
-		"loopback one (default auto; $THRONE_WEB_TLS)")
+		"loopback one (default auto; $REBCONNECT_WEB_TLS)")
 	fs.StringVar(&f.cert, "tls-cert", "", "TLS certificate chain `FILE` in PEM, with --tls-key, instead of a self-signed "+
-		"certificate ($THRONE_WEB_TLS_CERT)")
-	fs.StringVar(&f.key, "tls-key", "", "TLS private key `FILE` in PEM ($THRONE_WEB_TLS_KEY)")
+		"certificate ($REBCONNECT_WEB_TLS_CERT)")
+	fs.StringVar(&f.key, "tls-key", "", "TLS private key `FILE` in PEM ($REBCONNECT_WEB_TLS_KEY)")
 	fs.StringVar(&f.allow, "allow-host", "", "also accept these host `names`, separated by commas or spaces, in the Host "+
-		"header; on a network address only they, loopback names and IP addresses are then accepted ($THRONE_WEB_ALLOW_HOST)")
+		"header; on a network address only they, loopback names and IP addresses are then accepted ($REBCONNECT_WEB_ALLOW_HOST)")
 	fs.StringVar(&f.passwordFile, "password-file", "", "take the password in plain text from `FILE`, such as a Docker "+
-		"secret, instead of the stored hash ($THRONE_WEB_PASSWORD_FILE)")
+		"secret, instead of the stored hash ($REBCONNECT_WEB_PASSWORD_FILE)")
 	pos, err := c.parse(fs, args, 0, 1)
 	if err != nil {
 		return err
@@ -81,12 +81,12 @@ func cmdWeb(c *cli, fs *flag.FlagSet, args []string) error {
 	if err != nil {
 		return err
 	}
-	cfg.Throne, cfg.ThroneAddr, cfg.Version = throne.New(c.addr, key), c.addr, versionString()
+	cfg.RebConnect, cfg.RebConnectAddr, cfg.Version = rebconnect.New(c.addr, key), c.addr, versionString()
 	var mu sync.Mutex
 	cfg.Logf = func(format string, args ...any) {
 		mu.Lock()
 		defer mu.Unlock()
-		fmt.Fprintf(c.stderr, "thronectl web: "+format+"\n", args...)
+		fmt.Fprintf(c.stderr, "rebctl web: "+format+"\n", args...)
 	}
 	srv, err := web.New(cfg)
 	var cerr *web.ConfigError
@@ -116,7 +116,7 @@ func (c *cli) webSetting(value, flagName, env string) (string, string) {
 // webConfig resolves the flags and the environment into a Config, without the client.
 func (c *cli) webConfig(f webFlags) (web.Config, error) {
 	var cfg web.Config
-	listen, origin := c.webSetting(f.listen, "listen", "THRONE_WEB_LISTEN")
+	listen, origin := c.webSetting(f.listen, "listen", "REBCONNECT_WEB_LISTEN")
 	if listen == "" {
 		listen = web.DefaultListen
 	}
@@ -128,15 +128,15 @@ func (c *cli) webConfig(f webFlags) (web.Config, error) {
 	if cfg.StateDir, err = c.webStateDir(f.stateDir); err != nil {
 		return cfg, err
 	}
-	cert, certOrigin := c.webSetting(f.cert, "tls-cert", "THRONE_WEB_TLS_CERT")
-	key, keyOrigin := c.webSetting(f.key, "tls-key", "THRONE_WEB_TLS_KEY")
+	cert, certOrigin := c.webSetting(f.cert, "tls-cert", "REBCONNECT_WEB_TLS_CERT")
+	key, keyOrigin := c.webSetting(f.key, "tls-key", "REBCONNECT_WEB_TLS_KEY")
 	if (cert == "") != (key == "") {
 		if cert == "" {
-			return cfg, c.usageErr("%s needs a certificate too: --tls-cert or THRONE_WEB_TLS_CERT", keyOrigin)
+			return cfg, c.usageErr("%s needs a certificate too: --tls-cert or REBCONNECT_WEB_TLS_CERT", keyOrigin)
 		}
-		return cfg, c.usageErr("%s needs a key too: --tls-key or THRONE_WEB_TLS_KEY", certOrigin)
+		return cfg, c.usageErr("%s needs a key too: --tls-key or REBCONNECT_WEB_TLS_KEY", certOrigin)
 	}
-	mode, modeOrigin := c.webSetting(f.tls, "tls", "THRONE_WEB_TLS")
+	mode, modeOrigin := c.webSetting(f.tls, "tls", "REBCONNECT_WEB_TLS")
 	switch strings.ToLower(mode) {
 	case "", "auto":
 		cfg.TLS = !loopback || cert != ""
@@ -150,16 +150,16 @@ func (c *cli) webConfig(f webFlags) (web.Config, error) {
 		return cfg, c.usageErr("%s: want auto, on or off, not %q", modeOrigin, mode)
 	}
 	cfg.TLSCert, cfg.TLSKey = cert, key
-	allow, _ := c.webSetting(f.allow, "allow-host", "THRONE_WEB_ALLOW_HOST")
+	allow, _ := c.webSetting(f.allow, "allow-host", "REBCONNECT_WEB_ALLOW_HOST")
 	cfg.AllowHosts = strings.FieldsFunc(allow, func(r rune) bool { return r == ',' || unicode.IsSpace(r) })
-	cfg.PasswordFile, _ = c.webSetting(f.passwordFile, "password-file", "THRONE_WEB_PASSWORD_FILE")
+	cfg.PasswordFile, _ = c.webSetting(f.passwordFile, "password-file", "REBCONNECT_WEB_PASSWORD_FILE")
 	return cfg, nil
 }
 
-// webStateDir is --state-dir, else $THRONE_WEB_STATE_DIR, else systemd's
-// $STATE_DIRECTORY, else thronectl/web in the user configuration directory.
+// webStateDir is --state-dir, else $REBCONNECT_WEB_STATE_DIR, else systemd's
+// $STATE_DIRECTORY, else rebctl/web in the user configuration directory.
 func (c *cli) webStateDir(flagValue string) (string, error) {
-	dir, _ := c.webSetting(flagValue, "state-dir", "THRONE_WEB_STATE_DIR")
+	dir, _ := c.webSetting(flagValue, "state-dir", "REBCONNECT_WEB_STATE_DIR")
 	if dir == "" {
 		if list := filepath.SplitList(c.getenv("STATE_DIRECTORY")); len(list) > 0 {
 			dir = list[0]
@@ -170,7 +170,7 @@ func (c *cli) webStateDir(flagValue string) (string, error) {
 		if err != nil {
 			return "", c.usageErr("no state directory: pass --state-dir (%v)", err)
 		}
-		dir = filepath.Join(base, "thronectl", "web")
+		dir = filepath.Join(base, "rebctl", "web")
 	}
 	if abs, err := filepath.Abs(dir); err == nil {
 		dir = abs
@@ -181,8 +181,8 @@ func (c *cli) webStateDir(flagValue string) (string, error) {
 // webPasswd sets the web UI password: read twice without echo on a terminal, else one
 // line of standard input.
 func (c *cli) webPasswd(stateDirFlag string) error {
-	if name := c.getenv("THRONE_WEB_PASSWORD_FILE"); name != "" {
-		return c.usageErr("THRONE_WEB_PASSWORD_FILE is set, so the web UI takes its password from %s: change that "+
+	if name := c.getenv("REBCONNECT_WEB_PASSWORD_FILE"); name != "" {
+		return c.usageErr("REBCONNECT_WEB_PASSWORD_FILE is set, so the web UI takes its password from %s: change that "+
 			"file instead", name)
 	}
 	dir, err := c.webStateDir(stateDirFlag)
@@ -226,7 +226,7 @@ func (c *cli) webPasswd(stateDirFlag string) error {
 	} else if err != nil {
 		return fmt.Errorf("save the password: %w", err)
 	}
-	fmt.Fprintf(c.stderr, "thronectl web: saved the new password in %s; a running thronectl web signs every session "+
+	fmt.Fprintf(c.stderr, "rebctl web: saved the new password in %s; a running rebctl web signs every session "+
 		"out within 5 seconds\n", dir)
 	return nil
 }

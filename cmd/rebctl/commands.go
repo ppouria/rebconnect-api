@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	throne "github.com/throneproj/Throne-api"
+	rebconnect "github.com/ppouria/rebconnect-api"
 )
 
 func cmdStatus(c *cli, fs *flag.FlagSet, args []string) error {
@@ -52,7 +52,7 @@ func cmdProfiles(c *cli, fs *flag.FlagSet, args []string) error {
 	if _, err := c.parse(fs, args, 0, 0); err != nil {
 		return err
 	}
-	sel := throne.Selection{IDs: ids, Name: *name}
+	sel := rebconnect.Selection{IDs: ids, Name: *name}
 	if group.set {
 		sel.Group = &group.v
 	}
@@ -70,7 +70,7 @@ func cmdProfiles(c *cli, fs *flag.FlagSet, args []string) error {
 func cmdConnect(c *cli, fs *flag.FlagSet, args []string) error {
 	var group optInt
 	var maxAge optDuration
-	fs.Var(&group, "group", "best: pick from this group `ID` (default: the group Throne shows)")
+	fs.Var(&group, "group", "best: pick from this group `ID` (default: the group RebConnect shows)")
 	name := fs.String("name", "", "best: pick from the profiles whose names match this `regex`")
 	fs.Var(&maxAge, "max-age", "best: retest profiles whose latency result is older than this `duration` (default 1h; 0 retests all)")
 	restart := fs.Bool("restart", false, "restart the profile if it already runs")
@@ -91,23 +91,23 @@ func cmdConnect(c *cli, fs *flag.FlagSet, args []string) error {
 	}
 	opts := waitOptions(*noWait)
 	if *restart {
-		opts = append(opts, throne.Restart())
+		opts = append(opts, rebconnect.Restart())
 	}
 	cl, ctx, err := c.open()
 	if err != nil {
 		return err
 	}
-	var st *throne.Status
+	var st *rebconnect.Status
 	switch target {
 	case "last":
 		st, err = cl.ConnectLast(ctx, opts...)
 	case "best":
-		sel := throne.Selection{Name: *name}
+		sel := rebconnect.Selection{Name: *name}
 		if group.set {
 			sel.Group = &group.v
 		}
 		if maxAge.set {
-			opts = append(opts, throne.MaxAge(maxAge.d))
+			opts = append(opts, rebconnect.MaxAge(maxAge.d))
 		}
 		st, err = cl.ConnectLowestLatency(ctx, sel, opts...)
 	default:
@@ -148,7 +148,7 @@ func cmdToggle(c *cli, fs *flag.FlagSet, args []string) error {
 	if err != nil {
 		return err
 	}
-	if st.State == throne.StateIdle || st.State == throne.StateStopping {
+	if st.State == rebconnect.StateIdle || st.State == rebconnect.StateStopping {
 		st, err = cl.ConnectLast(ctx, waitOptions(*noWait)...)
 	} else {
 		st, err = cl.Disconnect(ctx, waitOptions(*noWait)...)
@@ -161,17 +161,17 @@ func cmdToggle(c *cli, fs *flag.FlagSet, args []string) error {
 
 func cmdTun(c *cli, fs *flag.FlagSet, args []string) error {
 	return switchMode(c, fs, args,
-		func(m *throne.Modes, on *bool) { m.Tun = on },
-		func(st *throne.Status) bool { return st.Tun })
+		func(m *rebconnect.Modes, on *bool) { m.Tun = on },
+		func(st *rebconnect.Status) bool { return st.Tun })
 }
 
 func cmdProxy(c *cli, fs *flag.FlagSet, args []string) error {
 	return switchMode(c, fs, args,
-		func(m *throne.Modes, on *bool) { m.SystemProxy = on },
-		func(st *throne.Status) bool { return st.SystemProxy })
+		func(m *rebconnect.Modes, on *bool) { m.SystemProxy = on },
+		func(st *rebconnect.Status) bool { return st.SystemProxy })
 }
 
-func switchMode(c *cli, fs *flag.FlagSet, args []string, set func(*throne.Modes, *bool), current func(*throne.Status) bool) error {
+func switchMode(c *cli, fs *flag.FlagSet, args []string, set func(*rebconnect.Modes, *bool), current func(*rebconnect.Status) bool) error {
 	noWait := fs.Bool("no-wait", false, "return at once instead of waiting for a restart")
 	pos, err := c.parse(fs, args, 1, 1)
 	if err != nil {
@@ -192,7 +192,7 @@ func switchMode(c *cli, fs *flag.FlagSet, args []string, set func(*throne.Modes,
 		}
 		on = !current(st)
 	}
-	var m throne.Modes
+	var m rebconnect.Modes
 	set(&m, &on)
 	st, err := cl.SetModes(ctx, m, waitOptions(*noWait)...)
 	if err != nil {
@@ -246,8 +246,8 @@ func cmdTest(c *cli, fs *flag.FlagSet, args []string) error {
 	if err != nil {
 		return err
 	}
-	kind := throne.TestKind(pos[0])
-	if kind != throne.TestLatency && kind != throne.TestIP && kind != throne.TestSpeed {
+	kind := rebconnect.TestKind(pos[0])
+	if kind != rebconnect.TestLatency && kind != rebconnect.TestIP && kind != rebconnect.TestSpeed {
 		return c.usageErr("want latency, ip or speed, not %q", pos[0])
 	}
 	sel, err := c.selection(group, *name, pos[1:])
@@ -258,7 +258,7 @@ func cmdTest(c *cli, fs *flag.FlagSet, args []string) error {
 	if err != nil {
 		return err
 	}
-	var job *throne.Job
+	var job *rebconnect.Job
 	if *noWait {
 		job, err = cl.StartTest(ctx, kind, sel)
 	} else {
@@ -266,7 +266,7 @@ func cmdTest(c *cli, fs *flag.FlagSet, args []string) error {
 	}
 	if err != nil {
 		if job != nil {
-			return fmt.Errorf("%w\nTest %d is still running in Throne; see it with: thronectl job %d", err, job.ID, job.ID)
+			return fmt.Errorf("%w\nTest %d is still running in RebConnect; see it with: rebctl job %d", err, job.ID, job.ID)
 		}
 		return err
 	}
@@ -289,14 +289,14 @@ func cmdJobs(c *cli, fs *flag.FlagSet, args []string) error {
 }
 
 func cmdJob(c *cli, fs *flag.FlagSet, args []string) error {
-	return jobCommand(c, fs, args, (*throne.Client).Job)
+	return jobCommand(c, fs, args, (*rebconnect.Client).Job)
 }
 
 func cmdCancel(c *cli, fs *flag.FlagSet, args []string) error {
-	return jobCommand(c, fs, args, (*throne.Client).CancelJob)
+	return jobCommand(c, fs, args, (*rebconnect.Client).CancelJob)
 }
 
-func jobCommand(c *cli, fs *flag.FlagSet, args []string, do func(*throne.Client, context.Context, int) (*throne.Job, error)) error {
+func jobCommand(c *cli, fs *flag.FlagSet, args []string, do func(*rebconnect.Client, context.Context, int) (*rebconnect.Job, error)) error {
 	pos, err := c.parse(fs, args, 1, 1)
 	if err != nil {
 		return err
@@ -356,15 +356,15 @@ func cmdLive(c *cli, fs *flag.FlagSet, args []string) error {
 
 func cmdTraffic(c *cli, fs *flag.FlagSet, args []string) error {
 	var since optDuration
-	by := fs.String("by", throne.TrafficByProfile, "total by profile or app")
+	by := fs.String("by", rebconnect.TrafficByProfile, "total by profile or app")
 	fs.Var(&since, "since", "total over this `duration` before now, such as 7d (default 24h)")
 	if _, err := c.parse(fs, args, 0, 0); err != nil {
 		return err
 	}
-	if *by != throne.TrafficByProfile && *by != throne.TrafficByApp {
+	if *by != rebconnect.TrafficByProfile && *by != rebconnect.TrafficByApp {
 		return c.usageErr("--by takes profile or app, not %q", *by)
 	}
-	q := throne.TrafficQuery{By: *by}
+	q := rebconnect.TrafficQuery{By: *by}
 	if since.set {
 		q.To = time.Now()
 		q.From = q.To.Add(-since.d)
@@ -424,13 +424,13 @@ func cmdVersion(c *cli, fs *flag.FlagSet, args []string) error {
 	if _, err := c.parse(fs, args, 0, 0); err != nil {
 		return err
 	}
-	_, err := fmt.Fprintf(c.stdout, "thronectl %s\n", versionString())
+	_, err := fmt.Fprintf(c.stdout, "rebctl %s\n", versionString())
 	return err
 }
 
-func waitOptions(noWait bool) []throne.Option {
+func waitOptions(noWait bool) []rebconnect.Option {
 	if noWait {
-		return []throne.Option{throne.NoWait()}
+		return []rebconnect.Option{rebconnect.NoWait()}
 	}
 	return nil
 }
@@ -444,20 +444,20 @@ func (c *cli) id(s string) (int, error) {
 }
 
 // selection builds the profiles a test or a clear acts on: a group, or IDs.
-func (c *cli) selection(group optInt, name string, args []string) (throne.Selection, error) {
+func (c *cli) selection(group optInt, name string, args []string) (rebconnect.Selection, error) {
 	switch {
 	case group.set && len(args) > 0:
-		return throne.Selection{}, c.usageErr("give --group or profile IDs, not both")
+		return rebconnect.Selection{}, c.usageErr("give --group or profile IDs, not both")
 	case group.set:
-		return throne.SelectGroup(group.v, name), nil
+		return rebconnect.SelectGroup(group.v, name), nil
 	case len(args) == 0:
-		return throne.Selection{}, c.usageErr("give --group or profile IDs")
+		return rebconnect.Selection{}, c.usageErr("give --group or profile IDs")
 	case name != "":
-		return throne.Selection{}, c.usageErr("--name goes with --group")
+		return rebconnect.Selection{}, c.usageErr("--name goes with --group")
 	}
 	ids, err := parseIDs(args)
 	if err != nil {
-		return throne.Selection{}, c.usageErr("%v", err)
+		return rebconnect.Selection{}, c.usageErr("%v", err)
 	}
-	return throne.SelectProfiles(ids...), nil
+	return rebconnect.SelectProfiles(ids...), nil
 }

@@ -14,7 +14,7 @@ import (
 	"sync"
 	"testing"
 
-	throne "github.com/throneproj/Throne-api"
+	rebconnect "github.com/ppouria/rebconnect-api"
 )
 
 // masked stands for a value that differs from run to run. The key stays, so a field that
@@ -22,7 +22,7 @@ import (
 const masked = "<masked>"
 
 // runKeys name the fields whose values depend on the run: timestamps, measurements,
-// counters, subscription churn, the Throne build, and the sizes and hashes of archives
+// counters, subscription churn, the RebConnect build, and the sizes and hashes of archives
 // and geo files.
 var runKeys = map[string]bool{
 	"latency_ms":    true,
@@ -206,8 +206,8 @@ func cancelView(v any) any {
 	if _, ok := m["results"]; ok {
 		m["results"] = masked
 	}
-	if s, _ := m["state"].(string); s == throne.JobCancelled || s == throne.JobDone {
-		m["state"] = throne.JobCancelled + "|" + throne.JobDone
+	if s, _ := m["state"].(string); s == rebconnect.JobCancelled || s == rebconnect.JobDone {
+		m["state"] = rebconnect.JobCancelled + "|" + rebconnect.JobDone
 	}
 	return m
 }
@@ -240,7 +240,7 @@ type transcript struct {
 	Entries []entry `json:"entries"`
 }
 
-// caller is what throne.Client and throne.Session offer for any request.
+// caller is what rebconnect.Client and rebconnect.Session offer for any request.
 type caller interface {
 	Call(ctx context.Context, method, path string, query map[string]string, body, out any) error
 }
@@ -281,11 +281,11 @@ func send(ctx context.Context, c caller, x exchange) (json.RawMessage, error) {
 }
 
 func failureOf(err error) *failure {
-	var e *throne.APIError
+	var e *rebconnect.APIError
 	switch {
 	case errors.As(err, &e):
 		return &failure{Status: e.Status, Code: e.Code}
-	case errors.Is(err, throne.ErrRejected):
+	case errors.Is(err, rebconnect.ErrRejected):
 		return &failure{Code: "rejected"}
 	case errors.Is(err, context.DeadlineExceeded):
 		return &failure{Code: "timeout"}

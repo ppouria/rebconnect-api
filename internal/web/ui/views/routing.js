@@ -55,7 +55,7 @@ function NewRouteDialog({ onClose, onCreated }) {
         </label>`)}
       </div>
       <p class="muted small">${kind === 'rules'
-        ? "Rules made in the rule editor, starting with the ones Throne's window gives a new routing profile."
+        ? "Rules made in the rule editor, starting with the ones RebConnect's window gives a new routing profile."
         : 'A whole sing-box route object, written as JSON.'}</p>
       <${ErrorBox} error=${error} />
     </form>
@@ -99,7 +99,7 @@ function WarpCard() {
     } else if (w.configured) {
       const ok = await confirmDialog({
         title: 'Register new identity',
-        message: `Throne registers a new device with Cloudflare and replaces the ${modeLabel(w.mode)} identity it has.`,
+        message: `RebConnect registers a new device with Cloudflare and replaces the ${modeLabel(w.mode)} identity it has.`,
         confirmLabel: 'Register',
       });
       if (!ok) return;
@@ -208,10 +208,10 @@ export function RoutingView() {
     }
   };
 
-  const adminTitle = adminDenied ? 'Needs admin rights on Throne' : undefined;
+  const adminTitle = adminDenied ? 'Needs admin rights on RebConnect' : undefined;
   return html`<div class="view">
     <h1 class="view-title" tabindex="-1" ref=${title}>Routing</h1>
-    ${adminDenied && html`<${Notice} kind="info" icon="shield">Creating, editing and deleting routing profiles, and changing WARP, need admin rights on Throne.<//>`}
+    ${adminDenied && html`<${Notice} kind="info" icon="shield">Creating, editing and deleting routing profiles, and changing WARP, need admin rights on RebConnect.<//>`}
     <div class="grid two">
       <section class="card" aria-labelledby="routes-title">
         <div class="card-head">
@@ -242,7 +242,7 @@ export function RoutingView() {
                 <${Icon} name="edit" size=${16} />
               </button>
               <button type="button" class="icon-btn small" aria-label=${`Delete ${r.name}`}
-                title=${adminTitle || (routes.length < 2 ? 'Throne keeps at least one routing profile' : 'Delete')}
+                title=${adminTitle || (routes.length < 2 ? 'RebConnect keeps at least one routing profile' : 'Delete')}
                 disabled=${blocked || adminDenied || routes.length < 2} onClick=${() => remove(r)}>
                 <${Icon} name="trash" size=${16} />
               </button>
