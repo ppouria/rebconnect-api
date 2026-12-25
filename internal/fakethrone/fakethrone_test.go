@@ -86,3 +86,58 @@ func TestFake(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCompound(t *testing.T) {
+	s, err := fakethrone.Start("127.0.0.1:0", fakethrone.Config{Key: testKey, Seed: 7})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	key, err := throne.ParseKey(testKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := throne.New(s.Addr(), key)
+	ctx := t.Context()
+
+	sel := throne.SelectProfiles(0, 1)
+	job, err := c.RunCompoundTest(ctx, sel, throne.CompoundTestOptions{})
+	if err != nil || job.State != throne.JobDone || len(job.Results) != 2 {
+		t.Fatalf("RunCompoundTest = %+v, %v", job, err)
+	}
+	job, err = c.RunTest(ctx, throne.TestServices, sel)
+	if err != nil || job.State != throne.JobDone || len(job.Results) != 2 {
+		t.Fatalf("RunTest services = %+v, %v", job, err)
+	}
+	hasChecks := false
+	for _, p := range job.Results {
+		if p.ServiceChecks.HasResult() && len(p.ServiceChecks.Checks) > 0 {
+			hasChecks = true
+		}
+	}
+	if !hasChecks {
+		t.Fatalf("expected service_checks on at least one profile: %+v", job.Results)
+	}
+	on, off := true, false
+	for name, opts := range map[string]throne.CompoundTestOptions{
+		"service_ids without services": {URL: &on, Services: &off, ServiceIDs: []string{"chatgpt"}},
+		"no step":                      {URL: &off},
+	} {
+		if _, err := c.RunCompoundTest(ctx, sel, opts); throne.ErrorCode(err) != throne.CodeBadRequest {
+			t.Errorf("%s: %v, want bad_request", name, err)
+		}
+	}
+
+	if _, err := c.ClearResults(ctx, sel); err != nil {
+		t.Fatal(err)
+	}
+	job, err = c.RunCompoundTest(ctx, sel, throne.CompoundTestOptions{Services: &on, ServiceIDs: []string{"chatgpt", "gone"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range job.Results {
+		if len(p.ServiceChecks.Checks) != 1 || p.ServiceChecks.Checks[0].ID != "chatgpt" || p.LatencyAt != 0 || p.DownloadBPS != 0 {
+			t.Errorf("services step alone: %+v, checks %+v", p, p.ServiceChecks)
+		}
+	}
+}

@@ -411,6 +411,7 @@ its next start.
   "upload_bps": 9100000,
   "country": "DE",
   "ip_out": "203.0.113.7",
+  "service_checks": {"at": 1760000000, "error": "", "cats": [...], "checks": [...], "ip": [...]},
   "traffic_up": 1048576,
   "traffic_down": 73400320,
   "running": false
@@ -427,8 +428,29 @@ its next start.
 | `download_bps`, `upload_bps` | Last speed test in bits per second: `0` not tested, `-1` failed or, for that direction alone, not measured |
 | `country` | Country code (ISO 3166-1 alpha-2) from the last test that reported one, or `""` |
 | `ip_out` | Exit IP address from the last IP test, or `""` |
+| `service_checks` | The last [service check](#service-checks), or `{}`. An older Throne leaves it out |
 | `traffic_up`, `traffic_down` | Bytes sent and received through this profile, as Throne shows them |
 | `running` | Whether this is the profile Throne is running |
+
+### Service checks
+
+```json
+{
+  "at": 1760000000,
+  "error": "",
+  "cats": [{"id": "ai", "name": "AI", "icon": "🤖"}],
+  "checks": [{"id": "chatgpt", "name": "ChatGPT", "cat": "ai", "status": "available", "region": "DE", "note": ""}],
+  "ip": [{"provider": "...", "ip": "203.0.113.7", "cc": "DE", "asn": "...", "org": "...", "type": "...", "risk": 0, "flags": [], "error": ""}]
+}
+```
+
+| Field | |
+|---|---|
+| `at` | When the check ran |
+| `error` | Why the check failed as a whole, or `""`. With an error, the lists are left out |
+| `cats` | The categories that `checks` names in `cat` |
+| `checks` | The services checked. `status` is `available`, `partial`, `restricted`, `blocked`, `unknown` or `failed`; a profile reaches a service that is `available` or `partial` |
+| `ip` | What each IP reputation provider says about the exit IP |
 
 ### Group
 
@@ -617,7 +639,7 @@ Describes the rules, so that a client need not know their attributes:
 
 | Field | |
 |---|---|
-| `kind` | `latency`, `ip` or `speed` |
+| `kind` | `latency`, `ip`, `speed`, `services` or `compound` |
 | `state` | `running`, `done` or `cancelled` |
 | `profile_ids` | The profiles being tested, in test order |
 | `results` | The tested profiles as they are after the test. Only present once `state` is not `running` |
@@ -1162,16 +1184,38 @@ Throne runs one test at a time, whether the API or its window started it.
 
 ```json
 {"kind": "latency", "group": 3, "name": "DE|NL"}
+{"kind": "compound", "group": 3, "url": true, "services": true, "service_ids": ["chatgpt", "netflix"]}
 ```
 
 | Field | |
 |---|---|
-| `kind` | `latency` (Throne's URL test), `ip` (exit IP test) or `speed` (speed test, in the mode set in Throne) |
+| `kind` | `latency` (Throne's URL test), `ip` (exit IP test), `speed` (speed test, in the mode set in Throne), `services` (the service checks enabled in Throne, on up to 100 profiles) or `compound` (several of these in a row, as described below) |
 | selection | See [Selecting profiles](#selecting-profiles) |
 | `wait` | Default `false`. With `true`, respond when the test finishes |
 | `timeout` | Seconds to wait when `wait` is true: 1 to 300, default 300 |
+| `url`, `services`, `speed` | `compound` only: whether to run this step |
+| `service_ids` | `compound` only: the IDs of the service checks to run in the `services` step, as in [Service checks](#service-checks) |
 
 Returns the [Job](#job): 202 while it runs, 200 once it is finished.
+
+A `compound` test runs its steps in the order `url` (the latency test), `services`, `speed`,
+and each step tests only the profiles that passed the one before. A profile that drops out
+keeps its earlier results of the later steps.
+
+- When any of `url`, `services` and `speed` is given, the others default to `false`. When
+  none is, the steps last chosen in Throne's compound test window run. Either way at least
+  one step must be on.
+- The `services` step runs the checks in `service_ids`, or without it the ones chosen in
+  that window, and needs at least one. A profile passes when it reaches all of them. Throne
+  skips IDs it does not know; when it knows none of them, or cannot load its service list,
+  no profile passes, and only Throne's log says why.
+- After a `url` step, only the 100 fastest profiles go on to `services`. Without one, the
+  test takes at most 100 profiles.
+- The window's option to remove unavailable profiles does not apply here. A group set to
+  clear unavailable profiles still loses them after a `latency` or a `url` step, as after a
+  test in Throne's window.
+
+The other kinds refuse the four `compound` fields.
 
 Errors: `bad_request`, `not_found` (unknown group), `no_profiles` (the selection is empty),
 `busy` (a test is already running).
@@ -1193,7 +1237,7 @@ still `running`. A finished job is returned unchanged.
 
 ### `DELETE /v1/results`
 
-Clears the test results (latency, speed, country and exit IP) of the
+Clears the test results (latency, speed, country, exit IP and service checks) of the
 [selected profiles](#selecting-profiles). Returns `{"cleared": 3}`.
 
 ## Statistics
