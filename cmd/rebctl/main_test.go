@@ -145,6 +145,10 @@ func TestUsageErrors(t *testing.T) {
 		{"test", "latency", "--group", "1", "5"},
 		{"test", "latency", "--name", "DE", "5"},
 		{"test", "latency", "x"},
+		{"test", "latency", "--url"},
+		{"test", "latency", "--service-ids", "a"},
+		{"test", "compound", "--service-ids", "", "0"},
+		{"test", "compound", "--service-ids", "a,,b", "0"},
 		{"clear"},
 		{"job"},
 		{"cancel", "x"},
@@ -401,6 +405,57 @@ func TestProfilesAndTest(t *testing.T) {
 	body := reqs[len(reqs)-1].Fields()
 	if body["kind"] != "latency" || body["wait"] != true || !reflect.DeepEqual(body["profiles"], []any{0.0, 1.0}) {
 		t.Errorf("test body %v", body)
+	}
+
+	code, stdout, stderr = runCLI(t, env, "test", "compound", "0", "1")
+	if code != 0 {
+		t.Fatalf("test compound: exit %d, %q", code, stderr)
+	}
+	reqs = f.requests()
+	body = reqs[len(reqs)-1].Fields()
+	if body["kind"] != "compound" || body["wait"] != true || !reflect.DeepEqual(body["profiles"], []any{0.0, 1.0}) {
+		t.Errorf("test compound body %v", body)
+	}
+	for _, key := range []string{"url", "services", "speed", "service_ids"} {
+		if _, ok := body[key]; ok {
+			t.Errorf("test compound body has %s: %v", key, body)
+		}
+	}
+
+	code, stdout, stderr = runCLI(t, env, "test", "compound", "--timeout", "0", "--group", "0", "--url", "--speed=false", "--services", "--service-ids", "a, b, a")
+	if code != 0 {
+		t.Fatalf("test compound steps: exit %d, %q", code, stderr)
+	}
+	reqs = f.requests()
+	body = reqs[len(reqs)-1].Fields()
+	want := map[string]any{"kind": "compound", "group": 0.0, "wait": true, "url": true, "speed": false,
+		"services": true, "service_ids": []any{"a", "b"}}
+	if !reflect.DeepEqual(body, want) {
+		t.Errorf("test compound steps body %v, want %v", body, want)
+	}
+
+	code, stdout, stderr = runCLI(t, env, "test", "compound", "--url", "0", "1", "--speed=false")
+	if code != 0 {
+		t.Fatalf("test compound interspersed: exit %d, %q", code, stderr)
+	}
+	reqs = f.requests()
+	body = reqs[len(reqs)-1].Fields()
+	if body["kind"] != "compound" || body["wait"] != true || body["url"] != true || body["speed"] != false ||
+		!reflect.DeepEqual(body["profiles"], []any{0.0, 1.0}) {
+		t.Errorf("test compound interspersed body %v", body)
+	}
+
+	code, stdout, stderr = runCLI(t, env, "test", "compound", "--no-wait", "--url", "0")
+	if code != 0 {
+		t.Fatalf("test compound no-wait: exit %d, %q", code, stderr)
+	}
+	reqs = f.requests()
+	body = reqs[len(reqs)-1].Fields()
+	if _, ok := body["wait"]; ok {
+		t.Errorf("test compound no-wait body has wait: %v", body)
+	}
+	if body["kind"] != "compound" || body["url"] != true || !reflect.DeepEqual(body["profiles"], []any{0.0}) {
+		t.Errorf("test compound no-wait body %v", body)
 	}
 }
 

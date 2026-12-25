@@ -256,6 +256,51 @@ func (a api) StartTest(ctx context.Context, kind TestKind, sel Selection) (*Job,
 	return fetch[Job](ctx, a, &call{method: "POST", path: "/v1/tests", body: sel.fields(map[string]any{"kind": kind})})
 }
 
+// StartCompoundTest starts a compound test of the selected profiles (POST /v1/tests)
+// and returns its Job at once, usually in state JobRunning.
+func (a api) StartCompoundTest(ctx context.Context, sel Selection, opts CompoundTestOptions) (*Job, error) {
+	return fetch[Job](ctx, a, &call{method: "POST", path: "/v1/tests", body: compoundTestBody(sel, opts)})
+}
+
+// RunCompoundTest runs a compound test of the selected profiles to its end and returns
+// the Job with its results. It waits like RunTest.
+func (a api) RunCompoundTest(ctx context.Context, sel Selection, opts CompoundTestOptions) (*Job, error) {
+	body := compoundTestBody(sel, opts)
+	body["wait"] = true
+	if t, ok := timeoutFor(ctx); ok {
+		body["timeout"] = t
+	}
+	return a.runTest(ctx, body)
+}
+
+// CompoundTestOptions picks the steps of a compound test. When URL, Services and Speed
+// are all nil, RebConnect runs the steps last chosen in its compound test window; when any is
+// set, the nil ones are off. ServiceIDs names the service checks of the services step, all
+// of which a profile must pass; when it is empty, the ones chosen in that window run.
+type CompoundTestOptions struct {
+	URL        *bool
+	Services   *bool
+	Speed      *bool
+	ServiceIDs []string
+}
+
+func compoundTestBody(sel Selection, opts CompoundTestOptions) map[string]any {
+	body := sel.fields(map[string]any{"kind": TestCompound})
+	if opts.URL != nil {
+		body["url"] = *opts.URL
+	}
+	if opts.Services != nil {
+		body["services"] = *opts.Services
+	}
+	if opts.Speed != nil {
+		body["speed"] = *opts.Speed
+	}
+	if len(opts.ServiceIDs) > 0 {
+		body["service_ids"] = opts.ServiceIDs
+	}
+	return body
+}
+
 // RunTest runs a test of the selected profiles to its end and returns the Job with its
 // results. RebConnect holds the request while the test runs, and RunTest polls the Job if
 // it still runs after that. If ctx ends or polling fails first, RunTest returns the last
@@ -265,6 +310,12 @@ func (a api) RunTest(ctx context.Context, kind TestKind, sel Selection) (*Job, e
 	if t, ok := timeoutFor(ctx); ok {
 		body["timeout"] = t
 	}
+	return a.runTest(ctx, body)
+}
+
+// runTest posts body to /v1/tests and waits for the test, polling the Job while it
+// runs, as RunTest and RunCompoundTest do.
+func (a api) runTest(ctx context.Context, body map[string]any) (*Job, error) {
 	job, err := fetch[Job](ctx, a, &call{method: "POST", path: "/v1/tests", body: body, wait: maxWait})
 	for err == nil && job.State == JobRunning {
 		if err := pause(ctx); err != nil {
@@ -301,8 +352,8 @@ func (a api) CancelJob(ctx context.Context, id int) (*Job, error) {
 	return fetch[Job](ctx, a, &call{method: "DELETE", path: "/v1/tests/" + strconv.Itoa(id), wait: cancelWait})
 }
 
-// ClearResults clears the latency, speed, country and exit IP results of the selected
-// profiles (DELETE /v1/results) and returns how many profiles it cleared.
+// ClearResults clears the latency, speed, country, exit IP and service check results of
+// the selected profiles (DELETE /v1/results) and returns how many profiles it cleared.
 func (a api) ClearResults(ctx context.Context, sel Selection) (int, error) {
 	r, err := fetch[struct {
 		Cleared int `json:"cleared"`

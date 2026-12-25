@@ -685,6 +685,16 @@ func TestRequests(t *testing.T) {
 			_, err := c.StartTest(ctx, rebconnect.TestSpeed, rebconnect.SelectGroup(0, ""))
 			return err
 		}, "POST", "/v1/tests", nil, `{"kind":"speed","group":0}`},
+		{"start compound test", func(ctx context.Context) error {
+			_, err := c.StartCompoundTest(ctx, rebconnect.SelectGroup(0, ""), rebconnect.CompoundTestOptions{})
+			return err
+		}, "POST", "/v1/tests", nil, `{"kind":"compound","group":0}`},
+		{"start compound test with steps", func(ctx context.Context) error {
+			_, err := c.StartCompoundTest(ctx, rebconnect.SelectGroup(0, ""), rebconnect.CompoundTestOptions{
+				URL: &on, Services: &on, Speed: &off, ServiceIDs: []string{"a", "b"},
+			})
+			return err
+		}, "POST", "/v1/tests", nil, `{"kind":"compound","group":0,"url":true,"services":true,"speed":false,"service_ids":["a","b"]}`},
 		{"jobs", func(ctx context.Context) error { _, err := c.Jobs(ctx); return err },
 			"GET", "/v1/tests", nil, ""},
 		{"job", func(ctx context.Context) error { _, err := c.Job(ctx, 0); return err },
@@ -776,6 +786,46 @@ func TestRunTest(t *testing.T) {
 	}
 	if len(reqs) != 4 {
 		t.Fatalf("%d requests, want 4", len(reqs))
+	}
+}
+
+func TestRunCompoundTest(t *testing.T) {
+	defer rebconnect.SetPollInterval(10 * time.Millisecond)()
+	var mu sync.Mutex
+	polls := 0
+	on := true
+	rec := &recorder{answer: func(r *testserver.Request) *testserver.Response {
+		mu.Lock()
+		defer mu.Unlock()
+		if r.Method == "POST" {
+			return testserver.Accepted(map[string]any{"id": 8, "kind": "compound", "state": "running", "profile_ids": []int{12, 15}})
+		}
+		polls++
+		if polls < 2 {
+			return testserver.OK(map[string]any{"id": 8, "kind": "compound", "state": "running"})
+		}
+		return testserver.OK(map[string]any{"id": 8, "kind": "compound", "state": "done",
+			"results": []map[string]any{{"id": 12, "latency_ms": 85}, {"id": 15, "latency_ms": 40}}})
+	}}
+	c, _ := serve(t, rec.handle)
+	job, err := c.RunCompoundTest(t.Context(), rebconnect.SelectProfiles(12, 15), rebconnect.CompoundTestOptions{
+		URL: &on, Services: &on, Speed: &on, ServiceIDs: []string{"a"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if job.State != rebconnect.JobDone || len(job.Results) != 2 || job.Results[0].LatencyMS != 85 {
+		t.Fatalf("job = %+v", job)
+	}
+	reqs := rec.requests()
+	jsonEqual(t, "POST body", reqs[0].Body, `{"kind":"compound","profiles":[12,15],"url":true,"services":true,"speed":true,"service_ids":["a"],"wait":true}`)
+	for _, r := range reqs[1:] {
+		if r.Method != "GET" || r.Path != "/v1/tests/8" {
+			t.Fatalf("poll %s %s", r.Method, r.Path)
+		}
+	}
+	if len(reqs) != 3 {
+		t.Fatalf("%d requests, want 3", len(reqs))
 	}
 }
 

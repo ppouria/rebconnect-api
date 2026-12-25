@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -128,16 +129,40 @@ func writeProfiles(w io.Writer, profiles []rebconnect.Profile) {
 		fmt.Fprintln(w, "No profiles.")
 		return
 	}
-	fmt.Fprintln(w, "\tID\tGROUP\tNAME\tTYPE\tLATENCY\tDOWNLOAD\tUPLOAD\tCOUNTRY\tEXIT IP\tADDRESS")
+	services := slices.ContainsFunc(profiles, func(p rebconnect.Profile) bool { return p.ServiceChecks.HasResult() })
+	column := func(cell string) string {
+		if !services {
+			return ""
+		}
+		return cell + "\t"
+	}
+	fmt.Fprintln(w, "\tID\tGROUP\tNAME\tTYPE\tLATENCY\tDOWNLOAD\tUPLOAD\tCOUNTRY\tEXIT IP\t"+column("SERVICES")+"ADDRESS")
 	for _, p := range profiles {
 		mark := ""
 		if p.Running {
 			mark = "*"
 		}
-		fmt.Fprintf(w, "%s\t%d\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", mark, p.ID, p.Group, clean(p.Name),
+		fmt.Fprintf(w, "%s\t%d\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s%s\n", mark, p.ID, p.Group, clean(p.Name),
 			dash(p.Type), latency(p.LatencyMS), speed(p.DownloadBPS), speed(p.UploadBPS), dash(p.Country),
-			dash(p.IPOut), dash(p.Address))
+			dash(p.IPOut), column(serviceCell(p.ServiceChecks)), dash(p.Address))
 	}
+}
+
+// serviceCell counts the services a profile reaches.
+func serviceCell(sc *rebconnect.ServiceChecks) string {
+	if !sc.HasResult() {
+		return "-"
+	}
+	if sc.Error != "" {
+		return "failed"
+	}
+	passed := 0
+	for _, chk := range sc.Checks {
+		if chk.Status == "available" || chk.Status == "partial" {
+			passed++
+		}
+	}
+	return fmt.Sprintf("%d/%d", passed, len(sc.Checks))
 }
 
 func writeRoutes(w io.Writer, routes []rebconnect.Route) {

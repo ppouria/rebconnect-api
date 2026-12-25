@@ -34,6 +34,54 @@ type Profile struct {
 	TrafficDown int64 `json:"traffic_down"`
 	// Running says whether RebConnect runs this profile.
 	Running bool `json:"running"`
+	// ServiceChecks is the last service check; HasResult says whether there is one.
+	ServiceChecks *ServiceChecks `json:"service_checks,omitempty"`
+}
+
+// ServiceChecks is the result of a profile's last service check. When it failed as a
+// whole, Error says why and the lists are empty.
+type ServiceChecks struct {
+	At     int64                  `json:"at,omitempty"`
+	Error  string                 `json:"error,omitempty"`
+	Cats   []ServiceCheckCategory `json:"cats,omitempty"`
+	Checks []ServiceCheck         `json:"checks,omitempty"`
+	IP     []ServiceCheckIP       `json:"ip,omitempty"`
+}
+
+// HasResult says whether a service check ran.
+func (sc *ServiceChecks) HasResult() bool {
+	return sc != nil && sc.At != 0
+}
+
+// ServiceCheckCategory is one category of RebConnect's service check definitions.
+type ServiceCheckCategory struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Icon string `json:"icon"`
+}
+
+// ServiceCheck is the result of one service check.
+type ServiceCheck struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Cat  string `json:"cat"`
+	// Status is available, partial, restricted, blocked, unknown or failed.
+	Status string `json:"status"`
+	Region string `json:"region"`
+	Note   string `json:"note"`
+}
+
+// ServiceCheckIP is one exit IP that the service checks report on.
+type ServiceCheckIP struct {
+	Provider string   `json:"provider"`
+	IP       string   `json:"ip"`
+	CC       string   `json:"cc"`
+	ASN      string   `json:"asn"`
+	Org      string   `json:"org"`
+	Type     string   `json:"type"`
+	Risk     int      `json:"risk"`
+	Flags    []string `json:"flags"`
+	Error    string   `json:"error"`
 }
 
 // Group is a group of profiles.
@@ -347,9 +395,11 @@ type TestKind string
 
 // Test kinds.
 const (
-	TestLatency TestKind = "latency" // RebConnect's URL test
-	TestIP      TestKind = "ip"      // exit IP test
-	TestSpeed   TestKind = "speed"   // speed test, in the mode set in RebConnect
+	TestLatency  TestKind = "latency"  // RebConnect's URL test
+	TestIP       TestKind = "ip"       // exit IP test
+	TestSpeed    TestKind = "speed"    // speed test, in the mode set in RebConnect
+	TestServices TestKind = "services" // enabled service checks
+	TestCompound TestKind = "compound" // url, services and speed steps in one test
 )
 
 // Values of Job.State.

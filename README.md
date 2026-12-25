@@ -154,7 +154,7 @@ Flags work before or after the command.
 | `toggle [--no-wait]` | `connect last` when idle, else `disconnect` |
 | `tun on \| off \| toggle`, `proxy on \| off \| toggle` | Tun mode, system proxy |
 | `routes`, `route <id>` | List the routing profiles, activate one |
-| `test latency \| ip \| speed (--group N [--name REGEX] \| <id>...) [--no-wait]` | Run a test and show the results |
+| `test latency \| ip \| speed \| services \| compound (--group N [--name REGEX] \| <id>...) [--url] [--services] [--speed] [--service-ids ID,...] [--no-wait]` | Run a test and show the results. `--url`, `--services`, `--speed` and `--service-ids` are for `compound` only |
 | `jobs`, `job <id>`, `cancel <id>` | Recent tests, one test, stop a test |
 | `clear (--group N [--name REGEX] \| <id>...)` | Clear test results |
 | `live` | Current traffic rates |
@@ -386,7 +386,8 @@ func main() {
 
 Every request in [api.md](spec/api.md) has a method: `Status`, `Groups`, `Profiles`,
 `Profile`, `Connect`, `ConnectLast`, `ConnectLowestLatency`, `Disconnect`, `SetModes`,
-`Routes`, `SetRoute`, `RouteSchema`, `RouteDetail`, `Warp`, `StartTest`, `RunTest`, `Jobs`,
+`Routes`, `SetRoute`, `RouteSchema`, `RouteDetail`, `Warp`, `StartTest`,
+`StartCompoundTest`, `RunTest`, `RunCompoundTest`, `Jobs`,
 `Job`, `CancelJob`, `ClearResults`, `LiveStats`, `Traffic` and `Events`. The management
 requests have `Logs`, `Connections`, `CloseConnections`, `CloseAllConnections`, `Import`,
 `AddGroup`, `UpdateGroup`, `UpdateGroups`, `DeleteGroup`, `DeleteProfiles`, `ProfileConfig`,
